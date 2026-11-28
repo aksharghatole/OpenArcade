@@ -2,7 +2,7 @@
 
 **[Play OpenArcade](https://aksharghatole.github.io/OpenArcade/)**
 
-OpenArcade is a browser arcade for playing games on your computer or phone. It brings original games and open-source favorites together in one place, with saves kept on your device. You can also add supported game files you already own.
+OpenArcade is a browser arcade for playing games on your computer or phone. It brings existing, legally redistributable open-source games into a self-hosted browser library, with supported saves kept on your device. Local game imports are a roadmap item.
 
 [Integrated games](#integrated-games) · [Run locally](#run-locally) · [Integration policy](#integration-policy) · [Roadmap](#roadmap)
 
@@ -16,14 +16,6 @@ In Settings → Pages, select Deploy from a branch, `main`, `/ (root)`. The offl
 
 ## Integrated games
 
-### Starfall
-
-A complete original five-sector arcade brick-breaker is hosted in `games/starfall/`. It runs without external requests, includes keyboard, pointer, touchscreen and standard Gamepad API controls, and stores best score, sector reach, and a resumable checkpoint in the browser's local storage. The root service worker caches the catalogue and game files for offline play. Code and CSS graphics are original and licensed under MIT (see `LICENSE`). There are no bundled third-party game assets.
-
-### Obsidian
-
-A complete original MIT-licensed Reversi implementation in `games/obsidian/`. Includes three AI difficulties, local two-player matches, automatic pass and endgame handling, move hints, undo, local match checkpoints and win/loss/draw records. Supports keyboard, touchscreen and standard gamepads. Cached by the root service worker. No third-party assets or runtime dependencies. Run `node games/obsidian/engine.test.cjs` for deterministic engine regression tests.
-
 ### 2048
 
 The original MIT-licensed 2048 by Gabriele Cirulli, integrated from a pinned upstream revision rather than linked externally. Includes the complete game engine, touchscreen swipes/buttons, keyboard, standard gamepad directions and locally saved board/best score. See [upstream and license details](games/2048/UPSTREAM.md).
@@ -32,9 +24,21 @@ The original MIT-licensed 2048 by Gabriele Cirulli, integrated from a pinned ups
 
 Self-hosted adaptation of [Jake Gordon’s upstream game](https://github.com/jakesgordon/javascript-tetris/tree/e5c0c42f7dac0f3514a55eff656c6e22e95d68ed) (MIT). The full upstream game loop is retained, with an independent name, palette, 12×22 playfield, responsive controls, pause, hard drop and validated local checkpoints. No original texture, stats library or commercial game assets are bundled. License is retained in `games/falling-blocks/LICENSE`. Keyboard, touch and standard gamepad input are implemented; browser/device verification remains a separate release gate.
 
-## External editions
+### Hextris
 
-Other catalogue cards currently link to third-party/community browser editions. Those are launch links, not bundled integrations; their controls, saves, availability and legal terms belong to their respective hosts. No commercial ROMs or copyrighted game data are included.
+The complete upstream GPL browser game, with local checkpoints and controller support. See [integration notes](docs/hextris.md).
+
+### A Dark Room
+
+The complete upstream survival adventure, in a silent English edition. See [integration notes](docs/a-dark-room.md).
+
+### Crimson Tide
+
+The existing open-source isometric RTS, featuring eight campaign missions, five factions and AI skirmishes. See [game files and upstream notices](games/crimson-tide/).
+
+## Porting candidates (not in the playable library)
+
+SuperTuxKart, Neverball, SuperTux, OpenTTD, Freedoom, Mindustry and Warzone 2100 are candidates for future local integrations. Existing build workflows and candidate metadata remain available; external launchers are not counted as integrated games. No commercial ROMs or copyrighted game data are included.
 
 ## Integration policy
 
@@ -42,7 +46,7 @@ For every bundled third-party game, pin the upstream version and check engine, a
 
 ## Project direction
 
-Build a polished browser gaming platform featuring full, legally redistributable open-source games, integrated WebAssembly ports, retro emulation, local game imports, controller support, save states, Android touchscreen controls and offline functionality. Prioritize real self-hosted playable games over external launchers; use free infrastructure and dependencies. Each integration must include licensing provenance and automated gameplay verification before production deployment.
+Build a polished browser gaming platform featuring full, legally redistributable open-source games, integrated WebAssembly ports, retro emulation, local game imports, controller support, save states, Android touchscreen controls and offline functionality. Only existing upstream games belong in the playable library; original minigames and external launchers are out of scope; use free infrastructure and dependencies. Each integration must include licensing provenance and automated gameplay verification before production deployment.
 
 ## Roadmap
 
