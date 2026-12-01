@@ -21,6 +21,12 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '4.0.7'
+      - name: Pin CMake for legacy graphics dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sd-cmake"
+          "$RUNNER_TEMP/sd-cmake/bin/pip" install --disable-pip-version-check 'cmake==3.31.6'
+          "$RUNNER_TEMP/sd-cmake/bin/cmake" --version
+          echo "$RUNNER_TEMP/sd-cmake/bin" >> "$GITHUB_PATH"
       - name: Fetch pinned port
         run: |
           git init "$RUNNER_TEMP/sd-port"
@@ -33,7 +39,9 @@ jobs:
           JOBS: '2'
         run: |
           set -o pipefail
-          sh "$RUNNER_TEMP/sd-port/wasmgame/build.sh" "$RUNNER_TEMP/sd-build" 2>&1 | tee "$RUNNER_TEMP/sd-build.log"
+          cmake --version | tee "$RUNNER_TEMP/sd-build.log"
+          cmake --version | grep -q 'cmake version 3.31.6'
+          sh "$RUNNER_TEMP/sd-port/wasmgame/build.sh" "$RUNNER_TEMP/sd-build" 2>&1 | tee -a "$RUNNER_TEMP/sd-build.log"
       - name: Validate output structure without publishing game assets
         run: |
           python3 scripts/check-speed-dreams-bundle.py "$RUNNER_TEMP/sd-port/wasmgame" "$RUNNER_TEMP/sd-build/r2/speeddreams" > "$RUNNER_TEMP/sd-build-report.json"
