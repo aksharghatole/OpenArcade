@@ -3,7 +3,9 @@ start.addEventListener('click',async()=>{
  start.disabled=true; status.textContent='Loading the original SWF…';
  try{
   const p=window.RufflePlayer.newest().createPlayer();stage.replaceChildren(p);
-  await p.ruffle().load('./assets/bullet-heaven-2.swf');
+  const api=typeof p.ruffle==='function'?p.ruffle():p;
+  if(typeof api.load!=='function')throw new Error('Unsupported Ruffle player API');
+  await api.load('./assets/bullet-heaven-2.swf');
   status.textContent='SWF loaded. Verify gameplay, audio, saves and local multiplayer manually.';
  }catch(e){status.textContent='Load failed: '+e.message;start.disabled=false;}
 });

@@ -16,7 +16,9 @@ async function start(){
  } else {
    await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./vendor/ruffle/ruffle.js';script.onload=resolve;script.onerror=()=>reject(new Error('Local Ruffle runtime missing'));document.head.append(script);});
    const player=window.RufflePlayer.newest().createPlayer();stage.append(player);
-   await player.ruffle().load('./assets/bullet-heaven-2.swf');
+   const api=typeof player.ruffle==='function'?player.ruffle():player;
+  if(typeof api.load!=='function')throw new Error('Unsupported Ruffle player API');
+  await api.load('./assets/bullet-heaven-2.swf');
    status.textContent='Free Flash edition · Original game by Kupo Games';
  }
  }catch(e){status.textContent='Unable to load: '+e.message;stage.style.display='none';full.hidden=true;}

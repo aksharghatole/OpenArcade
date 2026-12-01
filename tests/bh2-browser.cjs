@@ -16,8 +16,9 @@ const path=require('node:path');
  try{
   await page.goto(base,{waitUntil:'load'});
   await page.getByRole('button',{name:'Start preview'}).click();
-  await page.waitForFunction(()=>{const p=document.querySelector('ruffle-player');const m=p?.ruffle()?.metadata;return m&&m.width>0&&m.height>0;},{},{timeout:90000});
-  const metadata=await page.locator('ruffle-player').evaluate(p=>{const m=p.ruffle().metadata;return {width:m.width,height:m.height,frameRate:m.frameRate,readyState:p.ruffle().readyState,isActionScript3:m.isActionScript3};});
+  await page.waitForFunction(()=>{const p=document.querySelector('ruffle-player');const api=p&&(typeof p.ruffle==='function'?p.ruffle():p);const m=api?.metadata;const failed=document.getElementById('status')?.textContent?.startsWith('Load failed:');return Boolean(failed||(m&&m.width>0&&m.height>0));},{},{timeout:90000});
+  assert.ok(!(await page.locator('#status').textContent()).startsWith('Load failed:'),await page.locator('#status').textContent());
+  const metadata=await page.locator('ruffle-player').evaluate(p=>{const modern=typeof p.ruffle==='function';const api=modern?p.ruffle():p;const m=api.metadata;return {api:modern?'versioned':'legacy',width:m.width,height:m.height,frameRate:m.frameRate,readyState:api.readyState,isActionScript3:m.isActionScript3};});
   console.log('Loaded SWF metadata:',JSON.stringify(metadata));
   await page.locator('ruffle-player canvas').first().waitFor({state:'visible',timeout:30000});
   // Allow the original title/loading sequence to render; no site-lock or ad bypass.
