@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run from repository root. Optional argument is the original downloaded SWF.
+out="$(mktemp -d "${TMPDIR:-/tmp}/openarcade-bh2.XXXXXX")"
+trap 'rm -rf "$out"' EXIT
+mkdir -p "$out/assets" "$out/vendor/ruffle"
+if [ "$#" -gt 0 ]; then
+  cp -- "$1" "$out/assets/bullet-heaven-2.swf"
+else
+  curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 'https://external.kongregate-games.com/gamez/0024/7191/live/embeddable_247191.swf' -o "$out/assets/bullet-heaven-2.swf"
+fi
+printf '%s  %s\n' '508cf6e0a010fb80704fb81c35aeac1424a29c3cf5e6fcaf911eb1bda13b28ec' "$out/assets/bullet-heaven-2.swf" | sha256sum -c -
+python3 - "$out/assets/bullet-heaven-2.swf" <<'PY'
+import pathlib, sys, struct, zlib
+b=pathlib.Path(sys.argv[1]).read_bytes()
+assert len(b)==23951016 and b[:3]==b'CWS' and b[3]==27
+assert len(zlib.decompress(b[8:]))+8==struct.unpack_from('<I',b,4)[0]
+PY
+npm pack @ruffle-rs/ruffle@0.6.0 --pack-destination "$out"
+tar -xzf "$out/ruffle-rs-ruffle-0.6.0.tgz" --strip-components=1 -C "$out/vendor/ruffle"
+rm "$out/ruffle-rs-ruffle-0.6.0.tgz"
+test -s "$out/vendor/ruffle/ruffle.js"
+find "$out/vendor/ruffle" -name '*.wasm' -size +0c | grep -q .
+cp docs/bullet-heaven-2-provenance.md "$out/PROVENANCE.md"
+cp preview/bullet-heaven-2.html "$out/index.html"
+cp preview/bullet-heaven-2.mjs "$out/preview.mjs"
+# Refuse to overwrite prior previews or user files.
+test ! -e candidate-bh2
+mv "$out" candidate-bh2
+trap - EXIT
+echo 'Candidate staged at candidate-bh2/ (not a release).'

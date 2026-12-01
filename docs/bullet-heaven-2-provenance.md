@@ -1,0 +1,11 @@
+# Bullet Heaven 2 — sponsored SWF provenance
+
+Owner supplied `embeddable_247191.swf` on 2026-12-01. Local inspection: 23,951,016 bytes; CWS (zlib compressed SWF), version 27; declared and actual uncompressed length 26,189,622 bytes; internal strings identify Bullet Heaven and Kongregate. SHA-256: `508cf6e0a010fb80704fb81c35aeac1424a29c3cf5e6fcaf911eb1bda13b28ec`.
+
+Official distribution listing: https://www.kongregate.com/en/games_for_your_site (Bullet Heaven 2 by kupo707; permits posting listed games unmodified under its user agreement).
+Official download: https://external.kongregate-games.com/gamez/0024/7191/live/embeddable_247191.swf
+The exact online download could not be independently compared with the owner file in the chat. CI attempts to retrieve it and accepts only the recorded SHA-256. If it fails, use the owner-provided file locally with the same checksum. No game bytes are currently committed to GitHub. Preserve original bytes, branding and notices. No paid edition content or lock bypass.
+
+Runtime: official npm @ruffle-rs/ruffle@0.6.0 (https://github.com/ruffle-rs/ruffle/releases/tag/v0.6.0). Package contents and notices retained. No gameplay verification yet.
+
+Local staging: from repository root run `bash scripts/stage-bh2.sh /path/to/embeddable_247191.swf`, then `python -m http.server 8000 --directory candidate-bh2`. Open http://localhost:8000/ and choose Start preview. Use desktop and verify real combat, audio, save/reload, and local multiplayer. Candidate is not a public deployment. Do not set the production release flag until release gates pass.
