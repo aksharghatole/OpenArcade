@@ -3,14 +3,14 @@
 Neither game is playable on OpenArcade yet. Only these two ports and Bullet Heaven 2 are approved for the current collection.
 
 ## The Battle for Wesnoth
-Pinned candidate: [Rosebud web fork](https://github.com/rosebudai/wesnoth/tree/89f781f9e956b742469d40b7b333b8a8966462f5). GPL-2.0 repository metadata; audit assets and all dependencies. Original upstream: https://github.com/wesnoth/wesnoth.
+Pinned candidate: [Rosebud web fork](https://github.com/rosebudai/wesnoth/tree/9b4c32e3b0421d968375a01497e3d66659260fa7). GPL-2.0 repository metadata; audit assets and all dependencies. Original upstream: https://github.com/wesnoth/wesnoth.
 
 Review source and dependency scripts before execution; use an isolated build environment. Follow the pinned fork's utils/dockerbuilds/emscripten/README.md. Acquire the exact revision and initialize required submodules only after reviewing URLs and pins. Docker build commands from utils/dockerbuilds:
 ```sh
 ./make_emscripten_image
-WESNOTH_USE_PTHREADS=0 WESNOTH_PROXY_TO_PTHREAD=0 WESNOTH_PTHREAD_POOL_SIZE=0 ./make_emscripten_build
+WESNOTH_EXPERIMENT_ID=openarcade-local WESNOTH_USE_PTHREADS=0 WESNOTH_PROXY_TO_PTHREAD=0 WESNOTH_PTHREAD_POOL_SIZE=0 WESNOTH_EXTRA_CMAKE_ARGS='-DCMAKE_MODULE_PATH=/wesnoth/utils/dockerbuilds/emscripten/cmake-modules' WESNOTH_EXTRA_EM_FLAGS='-sLZ4=1 -sJSPI' WESNOTH_EXTRA_EM_LINK_FLAGS='-lidbfs.js' ./make_emscripten_build
 ```
-Single-threaded build is an experiment to avoid cross-origin isolation requirements. Test tutorial/campaign, move, attack, end turn, save/reload, hotseat and mobile input.
+The previous master revision lacked build-web.sh; the dedicated emscripten-port branch contains it and pins Emscripten 5.0.7. The new isolated CI workflow uploads only build logs and checksums, not game assets. The documented JSPI single-threaded variant targets Chromium; Firefox and Safari are not expected to work. Single-threaded build is an experiment to avoid cross-origin isolation requirements. Test tutorial/campaign, move, attack, end turn, save/reload, hotseat and mobile input.
 
 ## Speed Dreams
 Pinned candidate: [wasmga.me fork](https://github.com/wasmga-me/speed-dreams-wasm/tree/87fd141f92450405d795b15d91c276a6faf0882d). GPL-2.0 repository metadata. Official engine GPLv2+ and data under Free Art License or other audited free terms; verify each included asset. Original upstream: https://forge.a-lec.org/speed-dreams/speed-dreams-code. Port details: https://wasmga.me/credits.

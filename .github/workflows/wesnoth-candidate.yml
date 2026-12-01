@@ -1,0 +1,58 @@
+name: Wesnoth isolated build check
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/wesnoth-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wesnoth-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact web-port revision
+        run: |
+          git init "$RUNNER_TEMP/wesnoth-port"
+          git -C "$RUNNER_TEMP/wesnoth-port" remote add origin https://github.com/rosebudai/wesnoth.git
+          git -C "$RUNNER_TEMP/wesnoth-port" fetch --depth=1 origin 9b4c32e3b0421d968375a01497e3d66659260fa7
+          git -C "$RUNNER_TEMP/wesnoth-port" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/wesnoth-port" rev-parse HEAD)" = 9b4c32e3b0421d968375a01497e3d66659260fa7
+          git -C "$RUNNER_TEMP/wesnoth-port" submodule update --init
+          test -s "$RUNNER_TEMP/wesnoth-port/utils/dockerbuilds/emscripten/build-web.sh"
+      - name: Build documented single-threaded Chromium candidate
+        env:
+          WESNOTH_EXPERIMENT_ID: openarcade-ci
+          WESNOTH_USE_PTHREADS: '0'
+          WESNOTH_PROXY_TO_PTHREAD: '0'
+          WESNOTH_PTHREAD_POOL_SIZE: '0'
+          WESNOTH_PARALLEL_JOBS: '2'
+          WESNOTH_EXTRA_CMAKE_ARGS: -DCMAKE_MODULE_PATH=/wesnoth/utils/dockerbuilds/emscripten/cmake-modules
+          WESNOTH_EXTRA_EM_FLAGS: -sLZ4=1 -sJSPI
+          WESNOTH_EXTRA_EM_LINK_FLAGS: -lidbfs.js
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/wesnoth-port/utils/dockerbuilds"
+          ./make_emscripten_image 2>&1 | tee "$RUNNER_TEMP/wesnoth-build.log"
+          ./make_emscripten_build 2>&1 | tee -a "$RUNNER_TEMP/wesnoth-build.log"
+      - name: Check candidate outputs
+        run: |
+          cd "$RUNNER_TEMP/wesnoth-port/utils/dockerbuilds/emscriptenbuild"
+          for f in index.html wesnoth.js wesnoth.wasm wesnoth.data wesnoth.data.js; do test -s "$f"; done
+          python3 -c 'from pathlib import Path; assert Path("wesnoth.wasm").open("rb").read(8) == bytes.fromhex("0061736d01000000")'
+          sha256sum index.html wesnoth.js wesnoth.wasm wesnoth.data wesnoth.data.js > "$RUNNER_TEMP/wesnoth-hashes.txt"
+          wc -c index.html wesnoth.js wesnoth.wasm wesnoth.data wesnoth.data.js >> "$RUNNER_TEMP/wesnoth-hashes.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wesnoth-build-diagnostics-only
+          path: |
+            ${{ runner.temp }}/wesnoth-build.log
+            ${{ runner.temp }}/wesnoth-hashes.txt
+          if-no-files-found: warn
