@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/stage-bh2.sh'
       - 'preview/bullet-heaven-2*'
+      - 'tests/bh2-browser.cjs'
       - 'docs/bullet-heaven-2-provenance.md'
       - '.github/workflows/bullet-heaven-2.yml'
   workflow_dispatch:
@@ -26,3 +27,32 @@ jobs:
           name: bullet-heaven-2-candidate-not-release
           path: candidate-bh2/
           if-no-files-found: error
+  browser:
+    needs: stage
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.51.1-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bullet-heaven-2-candidate-not-release
+          path: candidate-bh2
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 pngjs@7.0.0
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/bh2-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/candidate-bh2/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/bh2-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bullet-heaven-2-browser-evidence
+          path: bh2-evidence/
+          if-no-files-found: warn

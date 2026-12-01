@@ -4,8 +4,10 @@ Owner supplied `embeddable_247191.swf` on 2026-12-01. Local inspection: 23,951,0
 
 Official distribution listing: https://www.kongregate.com/en/games_for_your_site (Bullet Heaven 2 by kupo707; permits posting listed games unmodified under its user agreement).
 Official download: https://external.kongregate-games.com/gamez/0024/7191/live/embeddable_247191.swf
-The exact online download could not be independently compared with the owner file in the chat. CI attempts to retrieve it and accepts only the recorded SHA-256. If it fails, use the owner-provided file locally with the same checksum. No game bytes are currently committed to GitHub. Preserve original bytes, branding and notices. No paid edition content or lock bypass.
+GitHub Actions run 46630431150 retrieved the official download and verified the exact recorded SHA-256. The 34,534,945-byte candidate archive is available at https://github.com/aksharghatole/OpenArcade/actions/runs/46630431150/artifacts/15478458035. If retrieval fails in future, use the owner-provided file locally with the same checksum. No game bytes are currently committed to GitHub. Preserve original bytes, branding and notices. No paid edition content or lock bypass.
 
-Runtime: official npm @ruffle-rs/ruffle@0.6.0 (https://github.com/ruffle-rs/ruffle/releases/tag/v0.6.0). Package contents and notices retained. No gameplay verification yet.
+Runtime: official npm @ruffle-rs/ruffle@0.6.0 (https://github.com/ruffle-rs/ruffle/releases/tag/v0.6.0). Package contents and notices retained. Packaging passed. Browser startup verification has been added; startup is distinct from gameplay verification.
 
 Local staging: from repository root run `bash scripts/stage-bh2.sh /path/to/embeddable_247191.swf`, then `python -m http.server 8000 --directory candidate-bh2`. Open http://localhost:8000/ and choose Start preview. Use desktop and verify real combat, audio, save/reload, and local multiplayer. Candidate is not a public deployment. Do not set the production release flag until release gates pass.
+
+Browser CI: the `browser` job serves the staged artifact under a nested localhost path, blocks external requests for an isolation check (without spoofing or bypassing locks), checks actual SWF and WASM responses, Ruffle metadata, rendered canvas and unhandled exceptions, and captures screenshots and diagnostics. A pass is startup evidence only; review screenshots and manually verify gameplay before release.

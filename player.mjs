@@ -7,7 +7,7 @@ async function start(){
  if(!game){status.textContent='Unknown game. Return to the library.';return;}
  $('title').textContent=game.title;$('info').textContent=game.description+' · '+game.credit;
  $('controls').textContent=game.kind==='gd'?'Fireboy: arrow keys. Watergirl: A, W, D. Check the game for additional controls.':'Use the in-game controls menu. Free-edition multiplayer and controller support need verification.';
- if(!isAvailable(game)){status.textContent=game.kind==='gd'?'Pending GameDistribution publisher agreement, domain approval and gameplay checks. The hosted game requires internet and may display ads.':'Original SWF supplied by owner and fingerprinted. Pending staging to GitHub, local Ruffle runtime and gameplay checks.';return;}
+ if(!isAvailable(game)){status.textContent=game.kind==='gd'?'Pending GameDistribution publisher agreement, domain approval and gameplay checks. The hosted game requires internet and may display ads.':'Official SWF checksum matched and development build packaged. Browser startup and gameplay verification remain pending.';return;}
  stage.hidden=false;stage.style.display='grid';full.hidden=false;status.textContent='Loading…';
  try{
  if(game.kind==='gd'){
