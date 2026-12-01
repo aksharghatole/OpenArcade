@@ -1,0 +1,104 @@
+name: Bullet Heaven 2 candidate and approved Pages preview
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'preview/**'
+      - 'tests/bh2-browser.cjs'
+      - '*.mjs'
+      - '*.html'
+      - '.github/workflows/bullet-heaven-2.yml'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          bash -n scripts/stage-bh2.sh scripts/stage-bh2-site.sh
+          node --check preview/bullet-heaven-2.mjs
+          node --check flash-player.mjs
+          node --test tests/catalogue.test.cjs
+      - run: bash scripts/stage-bh2.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bullet-heaven-2-candidate-not-release
+          path: candidate-bh2/
+          if-no-files-found: error
+  browser:
+    needs: stage
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bullet-heaven-2-candidate-not-release
+          path: candidate-bh2
+      - run: npm install --no-save --no-package-lock playwright@1.65.1 pngjs@7.0.0
+      - run: bash scripts/stage-bh2-site.sh
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/bh2-http.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/candidate-site/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/candidate-site/ >/dev/null
+          BH2_TEST_URL='http://127.0.0.1:8000/candidate-site/play.html?game=bullet-heaven-2' node tests/bh2-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bullet-heaven-2-browser-evidence
+          path: bh2-evidence/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bullet-heaven-2-tested-site
+          path: candidate-site/
+          if-no-files-found: error
+  pages-artifact:
+    needs: browser
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-bh2-preview]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bullet-heaven-2-tested-site
+          path: site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: pages-artifact
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-bh2-preview]')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: openarcade-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
