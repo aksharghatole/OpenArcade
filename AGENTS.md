@@ -1,7 +1,3 @@
 # OpenArcade contributor instructions
 
-The owner has reset the catalogue. SCP: Containment Breach is the only approved next game. Do not restore retired games, add external launch cards, introduce original minigames, or start unrelated game integrations without explicit owner approval. Preserve earlier work in Git history and hold previous candidate branches.
-
-Build a curated, self-hosted browser library of substantial, freely playable single-player or couch co-op games. No required game-file imports, proprietary data, or unauthorized assets. Pin upstream revisions, audit code, assets, music, dependencies and trademarks separately, preserve attribution and source obligations. Verify gameplay, browser performance, controls and saves before advertising support. Use free infrastructure.
-
-Inspect issues, pull requests and CI before changes; keep branches isolated. Never merge a DO NOT MERGE or hold PR without explicit owner approval, regardless of CI status. Do not override this restriction through automation.
+Approved candidates: SCP: Containment Breach; all seven Fireboy & Watergirl HTML5 editions; Bullet Heaven 2 free sponsored Flash edition. Do not restore retired games or add unapproved games. Owner-authorized distributor embeds are an exception to self-hosting, only after publisher agreement and approved property checks. No copying provider packages, modifying SWFs, bypassing ads or domain controls, or bundling paid content. Read docs/flash-integration.md and docs/scp-integration.md. Audit licenses, pin runtime versions, preserve notices, verify actual gameplay and local controls. No release flags until verification and applicable owner approvals. Never merge DO NOT MERGE or hold PRs even if CI passes. No unauthorized automation.

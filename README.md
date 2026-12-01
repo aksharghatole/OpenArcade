@@ -2,20 +2,14 @@
 
 [Open the library](https://aksharghatole.github.io/OpenArcade/)
 
-A curated browser library of substantial existing games, focusing on single-player and couch co-op. Games must be freely playable without user-supplied files or paid accounts, legally redistributable in full, and self-hosted rather than external launchers.
+A curated browser library of substantial single-player and couch co-op games. No unlicensed games or original minigames.
 
-## Library
+## Approved candidates
+- All seven Fireboy & Watergirl HTML5 editions — GameDistribution-hosted embeds, pending publisher agreement/domain setup and gameplay verification.
+- Bullet Heaven 2 — authorized free Flash edition, pending original SWF retrieval, pinned self-hosted Ruffle runtime and gameplay verification.
+- SCP: Containment Breach — pending asset audit and local browser integration.
 
-No playable games on this reset branch. The previous library and candidate-specific tests/builds are retained in Git history, not published on this branch.
-
-## Approved next integration
-
-**SCP: Containment Breach** — planned only. See [integration gate](docs/scp-integration.md). Do not claim the game is playable before it is actually integrated and tested.
+See [distribution and release gates](docs/flash-integration.md) and [SCP integration gate](docs/scp-integration.md). All eight new entries are status-only until their release gates pass. No previous titles are restored.
 
 ## Local development
-
-Run `python -m http.server 8000` from the root and visit localhost:8000. Run `node --test tests/catalogue.test.cjs` for reset invariants. The shell service worker supports the landing page offline after a successful first visit. Previous game-specific saves are not deleted; old independently scoped workers on existing clients may need a separate migration.
-
-## Release policy
-
-Pin upstream source and audit engine, assets, maps, music, dependencies, and trademarks. Preserve attribution and provide corresponding source as required. No proprietary game data or unlicensed assets. Verify real browser gameplay, controls, saves, hosting constraints and offline behavior before publishing. Never promote an unverified candidate. Deploy through GitHub Pages only after explicit approval of this reset.
+Run `python -m http.server 8000`; open localhost:8000. Run `node --test tests/catalogue.test.cjs`. The shell can cache offline, but provider-hosted games require internet. Do not merge or deploy without explicit owner approval.

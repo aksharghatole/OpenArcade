@@ -13,4 +13,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/catalogue.test.cjs
-      - run: node --check sw.js
+      - run: |
+          node --check sw.js
+          for file in *.mjs; do node --check "$file"; done
