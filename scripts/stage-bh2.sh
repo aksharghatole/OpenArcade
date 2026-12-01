@@ -16,8 +16,8 @@ b=pathlib.Path(sys.argv[1]).read_bytes()
 assert len(b)==23951016 and b[:3]==b'CWS' and b[3]==27
 assert len(zlib.decompress(b[8:]))+8==struct.unpack_from('<I',b,4)[0]
 PY
-curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 'https://github.com/ruffle-rs/ruffle/releases/download/v0.6.0/ruffle-0.6.0-web-selfhosted.zip' -o "$out/ruffle.zip"
-printf '%s  %s\n' 'e8acfacc37443303872379d0e215999af846854d1dd3fa8fac0a765445b43dbf' "$out/ruffle.zip" | sha256sum -c -
+curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 'https://github.com/ruffle-rs/ruffle/releases/download/nightly-2026-12-01/ruffle-nightly-2026_12_01-web-selfhosted.zip' -o "$out/ruffle.zip"
+printf '%s  %s\n' '190f39a0c7107e42bc9d2d5855e663d0e6bf84c037484ae1f5c34bad7046efea' "$out/ruffle.zip" | sha256sum -c -
 python3 - "$out/ruffle.zip" "$out/vendor/ruffle" <<'PY'
 import pathlib, shutil, stat, sys, zipfile
 destination=pathlib.Path(sys.argv[2])
@@ -40,7 +40,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
             shutil.copyfileobj(source,output)
 PY
 rm "$out/ruffle.zip"
-echo 'Official Ruffle selfhosted release verified: e8acfacc37443303872379d0e215999af846854d1dd3fa8fac0a765445b43dbf'
+echo 'Official Ruffle selfhosted release verified: 190f39a0c7107e42bc9d2d5855e663d0e6bf84c037484ae1f5c34bad7046efea'
 test -s "$out/vendor/ruffle/ruffle.js"
 find "$out/vendor/ruffle" -name '*.wasm' -size +0c | grep -q .
 cp docs/bullet-heaven-2-provenance.md "$out/PROVENANCE.md"

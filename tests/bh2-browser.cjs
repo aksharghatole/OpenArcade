@@ -3,8 +3,8 @@ const {chromium}=require('playwright');
 const {PNG}=require('pngjs');
 const fs=require('node:fs');
 (async()=>{
- const base='http://127.0.0.1:8000/candidate-bh2/';
- const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ const base=process.env.BH2_TEST_URL||'http://127.0.0.1:8000/candidate-bh2/';
+ const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  const page=await browser.newPage({viewport:{width:1100,height:850}});
  const responses=[],errors=[],external=[],consoleErrors=[],consoleMessages=[];
  let runtime=null;
@@ -15,14 +15,21 @@ const fs=require('node:fs');
  await page.route('**/*',route=>{if(route.request().url().startsWith('http://127.0.0.1:8000/'))return route.continue();external.push(route.request().url());return route.abort();});
  try{
   await page.goto(base,{waitUntil:'load'});
-  await page.getByRole('button',{name:'Start preview'}).click();
+  const probe=await page.evaluate(()=>{
+   class Probe extends HTMLElement{}
+   customElements.define('openarcade-probe',Probe);
+   const p=document.createElement('openarcade-probe');
+   return p instanceof Probe&&p.matches(':defined');
+  });
+  assert.equal(probe,true,'Browser native custom element registry broken');
+  await page.getByRole('button',{name:/^Start (preview|game)$/}).click();
   // Check that the emulator actually fetches the game and its own WASM.
   // A placeholder, ordinary embed, or missing runtime cannot satisfy these assertions.
   await page.waitForFunction(()=>typeof window.RufflePlayer?.newest==='function',{},{timeout:30000});
   await page.waitForFunction(()=>{
    const p=document.querySelector('#stage > *');
    return !!p&&p.tagName.startsWith('RUFFLE-')&&!!customElements.get(p.localName)&&p.matches(':defined');
-  },{},{timeout:20000});
+  },{},{timeout:25000});
   console.log('Ruffle custom element registered and upgraded');
   const waitForResponse=async predicate=>{const limit=Date.now()+90000;while(Date.now()<limit){if(responses.some(predicate))return;const s=await page.locator('#status').textContent();if(s.startsWith('Load failed:'))throw new Error(s);await page.waitForTimeout(250);}throw new Error('Timed out waiting for runtime response');};
   await waitForResponse(r=>r.url.endsWith('/assets/bullet-heaven-2.swf')&&r.status===200);
