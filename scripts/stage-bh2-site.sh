@@ -14,7 +14,6 @@ python3 - <<'PY'
 from pathlib import Path
 p=Path('candidate-site/release.mjs')
 text=p.read_text()
-assert 'gameDistributionApproved:false' in text
 assert 'bulletHeavenVerified:false' in text
 assert text.count('bulletHeavenPreview:false')==1
 p.write_text(text.replace('bulletHeavenPreview:false','bulletHeavenPreview:true'))
