@@ -1,0 +1,48 @@
+name: Speed Dreams isolated build check
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/speed-dreams-candidate.yml'
+      - 'scripts/check-speed-dreams-bundle.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: speed-dreams-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.7'
+      - name: Fetch pinned port
+        run: |
+          git init "$RUNNER_TEMP/sd-port"
+          git -C "$RUNNER_TEMP/sd-port" remote add origin https://github.com/wasmga-me/speed-dreams-wasm.git
+          git -C "$RUNNER_TEMP/sd-port" fetch --depth=1 origin 87fd141f92450405d795b15d91c276a6faf0882d
+          git -C "$RUNNER_TEMP/sd-port" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/sd-port" rev-parse HEAD)" = 87fd141f92450405d795b15d91c276a6faf0882d
+      - name: Compile upstream port and package candidate data
+        env:
+          JOBS: '2'
+        run: |
+          set -o pipefail
+          sh "$RUNNER_TEMP/sd-port/wasmgame/build.sh" "$RUNNER_TEMP/sd-build" 2>&1 | tee "$RUNNER_TEMP/sd-build.log"
+      - name: Validate output structure without publishing game assets
+        run: |
+          python3 scripts/check-speed-dreams-bundle.py "$RUNNER_TEMP/sd-port/wasmgame" "$RUNNER_TEMP/sd-build/r2/speeddreams" > "$RUNNER_TEMP/sd-build-report.json"
+          cat "$RUNNER_TEMP/sd-build-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-dreams-build-diagnostics-only
+          path: |
+            ${{ runner.temp }}/sd-build.log
+            ${{ runner.temp }}/sd-build-report.json
+          if-no-files-found: warn
