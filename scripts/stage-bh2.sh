@@ -16,9 +16,31 @@ b=pathlib.Path(sys.argv[1]).read_bytes()
 assert len(b)==23951016 and b[:3]==b'CWS' and b[3]==27
 assert len(zlib.decompress(b[8:]))+8==struct.unpack_from('<I',b,4)[0]
 PY
-npm pack @ruffle-rs/ruffle@0.6.0 --pack-destination "$out"
-tar -xzf "$out/ruffle-rs-ruffle-0.6.0.tgz" --strip-components=1 -C "$out/vendor/ruffle"
-rm "$out/ruffle-rs-ruffle-0.6.0.tgz"
+curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 'https://github.com/ruffle-rs/ruffle/releases/download/v0.6.0/ruffle-0.6.0-web-selfhosted.zip' -o "$out/ruffle.zip"
+printf '%s  %s\n' 'e8acfacc37443303872379d0e215999af846854d1dd3fa8fac0a765445b43dbf' "$out/ruffle.zip" | sha256sum -c -
+python3 - "$out/ruffle.zip" "$out/vendor/ruffle" <<'PY'
+import pathlib, shutil, stat, sys, zipfile
+destination=pathlib.Path(sys.argv[2])
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    items=archive.infolist()
+    roots=[pathlib.PurePosixPath(i.filename).parent for i in items if pathlib.PurePosixPath(i.filename).name=='ruffle.js' and not i.is_dir()]
+    assert len(roots)==1, 'Unexpected official release layout'
+    root=roots[0]
+    for item in items:
+        p=pathlib.PurePosixPath(item.filename)
+        assert not p.is_absolute() and '..' not in p.parts and not stat.S_ISLNK(item.external_attr >> 16), 'Unsafe archive entry'
+        if item.is_dir():
+            continue
+        # Keep every archive file, flatten the sole runtime root if necessary.
+        relative=p.relative_to(root) if p.is_relative_to(root) else p
+        target=destination.joinpath(*relative.parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        assert not target.exists(), 'Duplicate archive entry'
+        with archive.open(item) as source, target.open('wb') as output:
+            shutil.copyfileobj(source,output)
+PY
+rm "$out/ruffle.zip"
+echo 'Official Ruffle selfhosted release verified: e8acfacc37443303872379d0e215999af846854d1dd3fa8fac0a765445b43dbf'
 test -s "$out/vendor/ruffle/ruffle.js"
 find "$out/vendor/ruffle" -name '*.wasm' -size +0c | grep -q .
 cp docs/bullet-heaven-2-provenance.md "$out/PROVENANCE.md"

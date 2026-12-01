@@ -19,6 +19,11 @@ const fs=require('node:fs');
   // Check that the emulator actually fetches the game and its own WASM.
   // A placeholder, ordinary embed, or missing runtime cannot satisfy these assertions.
   await page.waitForFunction(()=>typeof window.RufflePlayer?.newest==='function',{},{timeout:30000});
+  await page.waitForFunction(()=>{
+   const p=document.querySelector('#stage > *');
+   return !!p&&p.tagName.startsWith('RUFFLE-')&&!!customElements.get(p.localName)&&p.matches(':defined');
+  },{},{timeout:20000});
+  console.log('Ruffle custom element registered and upgraded');
   const waitForResponse=async predicate=>{const limit=Date.now()+90000;while(Date.now()<limit){if(responses.some(predicate))return;const s=await page.locator('#status').textContent();if(s.startsWith('Load failed:'))throw new Error(s);await page.waitForTimeout(250);}throw new Error('Timed out waiting for runtime response');};
   await waitForResponse(r=>r.url.endsWith('/assets/bullet-heaven-2.swf')&&r.status===200);
   await waitForResponse(r=>r.url.includes('.wasm')&&r.status===200);
@@ -27,7 +32,7 @@ const fs=require('node:fs');
   runtime=await page.locator('#stage').evaluate(stage=>{
    const p=stage.firstElementChild, api=p&&(typeof p.ruffle==='function'?p.ruffle():p);
    const m=api?.metadata;
-   return {tag:p?.tagName,constructor:p?.constructor?.name,api:typeof p?.ruffle,load:typeof p?.load,metadata:m?{width:m.width,height:m.height,frameRate:m.frameRate}:null};
+   return {tag:p?.tagName,constructor:p?.constructor?.name,registered:!!(p&&customElements.get(p.localName)),defined:p?.matches(':defined'),api:typeof p?.ruffle,load:typeof p?.load,metadata:m?{width:m.width,height:m.height,frameRate:m.frameRate}:null};
   });
   console.log('Runtime inspection:',JSON.stringify(runtime));
   assert.ok(runtime.tag?.startsWith('RUFFLE-'),'Expected Ruffle polyfill element, not native embed');

@@ -13,7 +13,7 @@ export function mountFlash(stage, url) {
  stage.replaceChildren(embed);
 }
 export function loadRuffle(url) {
- if(window.RufflePlayer?.newest)return Promise.resolve();
+ if(typeof window.RufflePlayer?.newest==='function')return Promise.resolve();
  window.RufflePlayer=window.RufflePlayer||{};
  window.RufflePlayer.config={...window.RufflePlayer.config,polyfills:true};
  return new Promise((resolve,reject)=>{
