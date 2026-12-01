@@ -5,6 +5,7 @@ on:
       - 'scripts/stage-bh2.sh'
       - 'preview/bullet-heaven-2*'
       - 'tests/bh2-browser.cjs'
+      - 'flash-player.mjs'
       - 'docs/bullet-heaven-2-provenance.md'
       - '.github/workflows/bullet-heaven-2.yml'
   workflow_dispatch:
@@ -20,7 +21,9 @@ jobs:
         with:
           node-version: '22'
       - run: bash -n scripts/stage-bh2.sh
-      - run: node --check preview/bullet-heaven-2.mjs
+      - run: |
+          node --check preview/bullet-heaven-2.mjs
+          node --check flash-player.mjs
       - run: bash scripts/stage-bh2.sh
       - uses: actions/upload-artifact@v4
         with:

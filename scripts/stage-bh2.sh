@@ -24,6 +24,7 @@ find "$out/vendor/ruffle" -name '*.wasm' -size +0c | grep -q .
 cp docs/bullet-heaven-2-provenance.md "$out/PROVENANCE.md"
 cp preview/bullet-heaven-2.html "$out/index.html"
 cp preview/bullet-heaven-2.mjs "$out/preview.mjs"
+cp flash-player.mjs "$out/flash-player.mjs"
 # Refuse to overwrite prior previews or user files.
 test ! -e candidate-bh2
 mv "$out" candidate-bh2

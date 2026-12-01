@@ -1,7 +1,7 @@
 'use strict';
-const CACHE='openarcade-shell-approved-candidates-v2';
+const CACHE='openarcade-shell-approved-candidates-v3';
 const base=new URL('./',self.registration.scope);
-const shell=['','index.html','style.css','catalogue.mjs','release.mjs','library.mjs','play.html','player.mjs'].map(path=>new URL(path,base).href);
+const shell=['','index.html','style.css','catalogue.mjs','release.mjs','library.mjs','play.html','player.mjs','flash-player.mjs'].map(path=>new URL(path,base).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('openarcade-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

@@ -1,3 +1,4 @@
+import {mountFlash,loadRuffle} from './flash-player.mjs';
 import {getGame,gameURL} from './catalogue.mjs';
 import {isAvailable,release} from './release.mjs';
 const game=getGame(new URLSearchParams(location.search).get('game'));
@@ -14,12 +15,9 @@ async function start(){
    const iframe=document.createElement('iframe');iframe.title=game.title;iframe.allow='fullscreen; autoplay';iframe.allowFullscreen=true;iframe.src=gameURL(game,location.href,release.gameDistributionApproved);stage.append(iframe);
    status.textContent='GameDistribution hosted game · Online connection required · Ads may appear. If the provider blocks access, contact the site owner.';
  } else {
-   await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./vendor/ruffle/ruffle.js';script.onload=resolve;script.onerror=()=>reject(new Error('Local Ruffle runtime missing'));document.head.append(script);});
-   const player=window.RufflePlayer.newest().createPlayer();stage.append(player);
-   const api=typeof player.ruffle==='function'?player.ruffle():player;
-  if(typeof api.load!=='function')throw new Error('Unsupported Ruffle player API');
-  await api.load('./assets/bullet-heaven-2.swf');
-   status.textContent='Free Flash edition · Original game by Kupo Games';
+   mountFlash(stage,'./assets/bullet-heaven-2.swf');
+   await loadRuffle('./vendor/ruffle/ruffle.js');
+   status.textContent='Ruffle initialized · Free Flash edition by Kupo Games';
  }
  }catch(e){status.textContent='Unable to load: '+e.message;stage.style.display='none';full.hidden=true;}
 }
