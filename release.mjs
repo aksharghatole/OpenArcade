@@ -1,7 +1,6 @@
-// Release gates: owner must confirm provider agreement/domain and actual gameplay.
+// Only the tested artifact may enable the authorized Flash preview.
 export const release=Object.freeze({
- gameDistributionApproved:false,
  bulletHeavenVerified:false,
  bulletHeavenPreview:false
 });
-export const isAvailable=(game)=>game.kind==='gd'?release.gameDistributionApproved:game.kind==='flash'&&(release.bulletHeavenVerified||release.bulletHeavenPreview);
+export const isAvailable=game=>game?.id==='bullet-heaven-2' && game.kind==='flash' && (release.bulletHeavenVerified||release.bulletHeavenPreview);
