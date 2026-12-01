@@ -34,6 +34,21 @@ jobs:
           git -C "$RUNNER_TEMP/sd-port" fetch --depth=1 origin 87fd141f92450405d795b15d91c276a6faf0882d
           git -C "$RUNNER_TEMP/sd-port" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/sd-port" rev-parse HEAD)" = 87fd141f92450405d795b15d91c276a6faf0882d
+      - name: Patch legacy GL4ES CMake policy for current CMake
+        run: |
+          python3 - "$RUNNER_TEMP/sd-port/wasmgame/build.sh" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          old = 'emcmake cmake -S "$src/gl4es" -B "$src/gl4es/build" -DCMAKE_BUILD_TYPE=Release'
+          new = 'emcmake cmake -S "$src/gl4es" -B "$src/gl4es/build" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release'
+          if text.count(old) != 1:
+              raise SystemExit(f"expected one GL4ES configure command, found {text.count(old)}")
+          path.write_text(text.replace(old, new))
+          PY
+          grep -F 'CMAKE_POLICY_VERSION_MINIMUM=3.5' "$RUNNER_TEMP/sd-port/wasmgame/build.sh"
       - name: Compile upstream port and package candidate data
         env:
           JOBS: '2'
