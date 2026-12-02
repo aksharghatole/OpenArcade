@@ -19,3 +19,7 @@ Inspect wasmgame/build.sh, ports.sh, pack.py, patches and seed before execution.
 
 ## Shared release gates
 Record exact source and dependencies, retain license notices and corresponding source, verify all asset rights, reproducible build hashes, file sizes and hosting constraints. Test actual gameplay, reload, offline and touch independently. Do not expose launch buttons or publish unverified binaries. No third-party hosted launchers.
+
+### Browser verification gate
+
+The isolated compile in run 46652542742 succeeded. The next test uses Chromium 1.65.1 via Playwright, the exact compiled game and original upstream shell on a localhost static server without cross-origin isolation headers. It checks JSPI support, actual local WASM/JS/data responses, runtime initialization, diverse rendered pixels, and absence of unexpected external requests and unhandled runtime errors. Only diagnostics and screenshots are uploaded, never game files. This tests a Pages-like serving configuration, not actual hosting, gameplay, saves or hotseat. Audit the upstream save ZIP importer for path traversal and unsafe member handling before exposing it to the public. Browser validation pending.

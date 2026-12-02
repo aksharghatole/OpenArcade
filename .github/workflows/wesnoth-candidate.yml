@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/wesnoth-candidate.yml'
+      - 'tests/wesnoth-browser.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +13,7 @@ concurrency:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +49,25 @@ jobs:
           python3 -c 'from pathlib import Path; assert Path("wesnoth.wasm").open("rb").read(8) == bytes.fromhex("0061736d01000000")'
           sha256sum index.html wesnoth.js wesnoth.wasm wesnoth.data wesnoth.data.js > "$RUNNER_TEMP/wesnoth-hashes.txt"
           wc -c index.html wesnoth.js wesnoth.wasm wesnoth.data wesnoth.data.js >> "$RUNNER_TEMP/wesnoth-hashes.txt"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install private browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.65.1 pngjs@7.0.0
+          npx playwright install --with-deps chromium
+      - name: Verify single-threaded startup on ordinary static hosting
+        env:
+          WESNOTH_EVIDENCE: ${{ runner.temp }}/wesnoth-browser-evidence
+        run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory "$RUNNER_TEMP/wesnoth-port/utils/dockerbuilds/emscriptenbuild" > "$RUNNER_TEMP/wesnoth-http.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8040/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8040/index.html >/dev/null
+          node tests/wesnoth-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -55,4 +75,6 @@ jobs:
           path: |
             ${{ runner.temp }}/wesnoth-build.log
             ${{ runner.temp }}/wesnoth-hashes.txt
+            ${{ runner.temp }}/wesnoth-http.log
+            ${{ runner.temp }}/wesnoth-browser-evidence/
           if-no-files-found: warn
