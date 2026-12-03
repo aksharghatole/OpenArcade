@@ -1,13 +1,13 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');
 test('exactly three owner-selected titles, gated in source',async()=>{
- const {games,getGame}=await import('../catalogue.mjs');const {release,isAvailable}=await import('../release.mjs');
+ const {games,getGame}=await import('../catalogue.mjs');const {release,isAvailable,localPort,isPreview}=await import('../release.mjs');
  assert.deepEqual(games.map(g=>g.id),['bullet-heaven-2','wesnoth','speed-dreams']);
  assert.equal(getGame('bullet-heaven-2').kind,'flash');
  for(const id of ['wesnoth','speed-dreams']){assert.equal(getGame(id).kind,'wasm');assert.ok(getGame(id).developmentStatus);assert.equal(isAvailable(getGame(id)),false);}
  assert.equal(games.filter(isAvailable).length,0);
  for(const id of ['fireboy-watergirl-forest','scp','cdda','cataclysm-dda'])assert.equal(getGame(id),undefined);
  assert.equal(isAvailable(undefined),false);
- assert.equal(release.bulletHeavenVerified,false);assert.equal(release.bulletHeavenPreview,false);
+ assert.equal(release.wesnothPreview,false);assert.equal(release.speedDreamsPreview,false);assert.equal(localPort(getGame('wesnoth')),null);assert.equal(localPort({id:'../outside',kind:'wasm'}),null);assert.equal(isPreview(getGame('speed-dreams')),false);assert.equal(release.bulletHeavenVerified,false);assert.equal(release.bulletHeavenPreview,false);
 });
 test('public shell has no retired titles or distributor route',()=>{
  for(const p of ['index.html','catalogue.mjs','library.mjs','player.mjs','release.mjs'])assert.doesNotMatch(fs.readFileSync(path.join(root,p),'utf8'),/fireboy|watergirl|gamedistribution|containment breach|cataclysm/i);
