@@ -13,3 +13,6 @@ See [Flash release gates](docs/flash-integration.md) and [Wesnoth and Speed Drea
 ## Local development
 
 Run `python -m http.server 8000` and open localhost:8000. Run `node --test tests/catalogue.test.cjs`. The shell can cache offline. Do not claim offline or multiplayer support before verifying it. Deploy only through the authorized release process.
+
+## Standalone game architecture
+See [migration plan](docs/standalone-migration.md). The hub uses only explicitly verified standalone URLs. Until then, the existing Bullet Heaven 2 preview remains local.

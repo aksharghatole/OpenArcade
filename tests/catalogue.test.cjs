@@ -6,7 +6,7 @@ test('exactly three owner-selected titles, gated in source',async()=>{
  for(const id of ['wesnoth','speed-dreams']){assert.equal(getGame(id).kind,'wasm');assert.ok(getGame(id).developmentStatus);assert.equal(isAvailable(getGame(id)),false);}
  assert.equal(games.filter(isAvailable).length,0);
  for(const id of ['fireboy-watergirl-forest','scp','cdda','cataclysm-dda'])assert.equal(getGame(id),undefined);
- assert.equal(isAvailable(undefined),false);
+ assert.equal(isAvailable(undefined),false);const {standaloneTargets,standaloneURL}=await import('../standalone-targets.mjs');assert.deepEqual(Object.keys(standaloneTargets),games.map(g=>g.id));for(const g of games){assert.equal(standaloneURL(g),null);assert.equal(new URL(standaloneTargets[g.id].url).origin,'https://aksharghatole.github.io');}assert.equal(standaloneURL({id:'__proto__'}),null);
  assert.equal(release.bulletHeavenVerified,false);assert.equal(release.bulletHeavenPreview,false);
 });
 test('public shell has no retired titles or distributor route',()=>{

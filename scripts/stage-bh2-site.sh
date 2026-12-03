@@ -4,7 +4,7 @@ test -s candidate-bh2/assets/bullet-heaven-2.swf
 test -s candidate-bh2/vendor/ruffle/ruffle.js
 test ! -e candidate-site
 mkdir candidate-site
-for file in index.html play.html style.css catalogue.mjs library.mjs player.mjs flash-player.mjs release.mjs sw.js LICENSE; do
+for file in index.html play.html style.css catalogue.mjs library.mjs player.mjs flash-player.mjs release.mjs standalone-targets.mjs sw.js LICENSE; do
  cp "$file" candidate-site/
 done
 cp -r candidate-bh2/assets candidate-bh2/vendor candidate-site/
