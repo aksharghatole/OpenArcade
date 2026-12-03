@@ -1,13 +1,9 @@
-name: Speed Dreams isolated build check
+name: Speed Dreams standalone build and release preparation
 on:
+  push:
+    branches: [main]
   pull_request:
-    paths:
-      - '.github/workflows/speed-dreams-candidate.yml'
-      - 'scripts/check-speed-dreams-bundle.py'
-      - 'scripts/stage-speed-dreams-smoke.py'
-      - 'preview/speed-dreams/**'
-      - 'tests/speed-dreams-browser.cjs'
-      - 'tests/speed-dreams-race.cjs'
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,6 +69,12 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.65.1 pngjs@7.0.0 fflate@0.8.2
           npx playwright install --with-deps chromium
           python3 scripts/stage-speed-dreams-smoke.py "$RUNNER_TEMP/sd-port/wasmgame" "$RUNNER_TEMP/sd-build/r2/speeddreams" "$RUNNER_TEMP/sd-build-report.json" "$RUNNER_TEMP/sd-smoke-site" preview/speed-dreams node_modules/fflate/esm/browser.js
+      - name: Check independent deployment size and inventory
+        run: |
+          python3 scripts/inventory-game-sources.py "$RUNNER_TEMP/sd-smoke-evidence/source-inventory.json" "$RUNNER_TEMP/sd-port" "$RUNNER_TEMP/sd-build"
+          touch "$RUNNER_TEMP/sd-smoke-site/.nojekyll"
+          du -sb "$RUNNER_TEMP/sd-smoke-site" | tee "$RUNNER_TEMP/sd-smoke-evidence/site-size.txt"
+          test "$(du -sb "$RUNNER_TEMP/sd-smoke-site" | cut -f1)" -lt 1000000000
       - name: Test local game initialization without publication
         env:
           SD_EVIDENCE: ${{ runner.temp }}/sd-smoke-evidence

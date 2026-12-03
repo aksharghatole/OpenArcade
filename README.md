@@ -1,15 +1,11 @@
-# OpenArcade
+# OpenArcade — Speed Dreams
 
-[Open the library](https://aksharghatole.github.io/OpenArcade/)
+Standalone WebAssembly candidate using port revision 87fd141f92450405d795b15d91c276a6faf0882d, Emscripten 4.0.7 and pinned CMake. Previous local menu startup passed; the full site directory measured 272,554,071 bytes.
 
-A curated browser library with exactly three owner-selected games.
+[Back to OpenArcade](https://aksharghatole.github.io/OpenArcade/)
 
-- **Bullet Heaven 2** — authorized free Flash edition; official SWF retrieved and hash-verified. Browser startup and canvas previously verified; actual combat, save and co-op checks remain pending. Experimental preview requires the real site-bundle check.
-- **The Battle for Wesnoth** — fantasy turn-based strategy; pinned WebAssembly source candidate, build and gameplay verification pending.
-- **Speed Dreams** — motorsport simulator; pinned WebAssembly source candidate, build and gameplay verification pending.
+Run 47071468977 entered Brno RACE state but failed the changing-frame test: it logged the native pre-race pause and stopped the engine. The new test presses Return (upstream RmReadyToRace binding) and requires the engine to restart before comparing frames. This fix is not yet verified. No claim of demonstrated player control or completed race.
 
-See [Flash release gates](docs/flash-integration.md) and [Wesnoth and Speed Dreams integration gates](docs/strategy-racing-integration.md). No other titles are approved; historical integration documents are not approvals.
+The build records exact source checkouts and notice inventory, independently checks site size, validates each archive and runs private browser tests. Only diagnostics are uploaded. Before publication, review every included asset (including the base assets, bundled cars and tracks), dependencies, preserve notices, and provide corresponding source for GPL binaries and modifications. No unreviewed game assets committed or published. Future deployment should use independent GitHub Pages on main after clearance. No upstream contributions to the port's NOAI project.
 
-## Local development
-
-Run `python -m http.server 8000` and open localhost:8000. Run `node --test tests/catalogue.test.cjs`. The shell can cache offline. Do not claim offline or multiplayer support before verifying it. Deploy only through the authorized release process.
+Port source: https://github.com/wasmga-me/speed-dreams-wasm/tree/87fd141f92450405d795b15d91c276a6faf0882d

@@ -34,11 +34,24 @@ const {PNG}=require('pngjs');
   }
   assert.ok(logs.some(s=>/now in RACE state/.test(s)),'Native engine never entered active RACE state');
   assert.ok(logs.some(s=>/Starting .*session at .*Brno/i.test(s)),'Expected seeded Brno session');
-  await canvas.focus();await page.waitForTimeout(6000);
+  await canvas.focus();
+  // Upstream racerunningmenus.cpp binds Return to RmReadyToRace
+  // during PRE_RACE_PAUSE. Explicitly leave the initial paused state.
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(6000);
+  const resumeDeadline=Date.now()+30000;
+  while(Date.now()<resumeDeadline){
+   const stop=logs.findLastIndex(s=>s.includes('Stopping race engine.'));
+   const resumed=logs.findLastIndex(s=>s.includes('Starting race engine.'));
+   if(resumed>stop)break;
+   await page.waitForTimeout(500);
+  }
+  const stop=logs.findLastIndex(s=>s.includes('Stopping race engine.'));
+  assert.ok(logs.findLastIndex(s=>s.includes('Starting race engine.'))>stop,'Race engine did not resume after Return');
   const before=await capture('before-input');
   assert.ok(before.colors>25,'Blank race frame');
   await page.keyboard.down('ArrowUp');
-  try{await page.waitForTimeout(4000);await page.keyboard.down('ArrowLeft');try{await page.waitForTimeout(800);}finally{await page.keyboard.up('ArrowLeft');}}
+  try{await page.waitForTimeout(8000);await page.keyboard.down('ArrowLeft');try{await page.waitForTimeout(800);}finally{await page.keyboard.up('ArrowLeft');}}
   finally{await page.keyboard.up('ArrowUp');}
   const after=await capture('after-input');
   assert.ok(after.colors>25,'Blank frame after keyboard input');
