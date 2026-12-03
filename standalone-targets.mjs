@@ -1,7 +1,7 @@
 // Keep targets disabled until their exact standalone deployments are verified.
 // Do not infer availability from repository creation or a successful compilation.
 export const standaloneTargets=Object.freeze({
- 'bullet-heaven-2':Object.freeze({url:'https://aksharghatole.github.io/BulletHeaven2/',verified:false}),
+ 'bullet-heaven-2':Object.freeze({url:'https://aksharghatole.github.io/BulletHeaven2/',verified:true}),
  wesnoth:Object.freeze({url:'https://aksharghatole.github.io/Wesnoth-Web/',verified:false}),
  'speed-dreams':Object.freeze({url:'https://aksharghatole.github.io/SpeedDreams-Web/',verified:false})
 });

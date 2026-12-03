@@ -15,3 +15,5 @@ The standalone Flash workflow may deploy the original authorized preview after t
 Keep the hub's existing Bullet Heaven 2 preview intact until the standalone deployment is independently verified. For each game, enable only its verified flag in standalone-targets.mjs after confirming actual published assets, successful browser initialization and the applicable redistribution requirements. The URLs are intended destinations, not claims of availability. Pages settings must be enabled by the owner if not already configured. The old bootstrap is no longer needed because repository creation/import is complete. Do not merge oversized PR #23 or revive retired games.
 
 Speed Dreams race check now presses Return before movement testing (pre-race pause). Wesnoth ZIP save import is disabled pending review. Neither port is yet cleared for public binary distribution.
+
+Bullet Heaven 2: deployment attempt 2 passed, and a live fetch returned HTTP 200 with the expected preview launch page. Enable the standalone preview link only; full gameplay and save compatibility remain unverified.
