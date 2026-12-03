@@ -1,10 +1,10 @@
 import {games} from './catalogue.mjs';
-import {isAvailable,release} from './release.mjs';
+import {isAvailable,isPreview} from './release.mjs';
 const available=games.filter(isAvailable).length;
 document.querySelector('#count').textContent=available+' AVAILABLE · '+(games.length-available)+' IN DEVELOPMENT';
 for(const game of games){
  const card=document.createElement('article');card.className='card';
- const preview=isAvailable(game)&&release.bulletHeavenPreview&&!release.bulletHeavenVerified;
+ const preview=isPreview(game);
  for(const [tag,cls,value] of [['span','badge',isAvailable(game)?(preview?'EXPERIMENTAL PREVIEW':'PLAY NOW'):'IN DEVELOPMENT'],['h3','',game.title],['p','',game.description],['span','meta',game.mode+' · '+game.credit]]){
   const el=document.createElement(tag);el.className=cls;el.textContent=value;card.append(el);
  }
