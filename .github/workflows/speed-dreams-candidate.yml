@@ -7,6 +7,7 @@ on:
       - 'scripts/stage-speed-dreams-smoke.py'
       - 'preview/speed-dreams/**'
       - 'tests/speed-dreams-browser.cjs'
+      - 'tests/speed-dreams-race.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,6 +85,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/ >/dev/null
           node tests/speed-dreams-browser.cjs
+          node tests/speed-dreams-race.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

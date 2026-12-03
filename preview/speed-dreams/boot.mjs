@@ -43,8 +43,11 @@ start.addEventListener('click',async()=>{
      await preload(window.Module,report);
      window.Module.wgDataReady=()=>state.packs.length===Object.keys(report.packs).length?1:0;
      phase('starting native main');canvas.focus();
-     window.Module.callMain(['--datadir','/data','--libdir','/lib','--localdir','/user','--bindir','/bin']);
-     phase('main returned');
+     const args=['--datadir','/data','--libdir','/lib','--localdir','/user','--bindir','/bin'];
+     // Private CI only: the upstream documented direct race option uses the existing Brno seed.
+     if(new URLSearchParams(location.search).get('mode')==='race')args.push('--startrace','quickrace');
+     window.Module.callMain(args);
+     if(state.phase!=='failed')phase('main returned');
     }catch(e){fail(e);}
    }};
   const script=document.createElement('script');script.src='./speeddreams.js';script.onerror=()=>fail('Runtime JS not loaded');document.head.append(script);
