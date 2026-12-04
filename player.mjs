@@ -1,3 +1,4 @@
+import {standaloneURL} from './standalone-targets.mjs';
 import {startFlash} from './flash-player.mjs';
 import {getGame} from './catalogue.mjs';
 import {isAvailable,release} from './release.mjs';
@@ -6,6 +7,8 @@ const $=id=>document.getElementById(id),status=$('status'),stage=$('stage'),full
 stage.style.display='none';
 async function run(){
  if(!isAvailable(game))return;
+ const target=standaloneURL(game);
+ if(target){location.assign(target);return;}
  start.disabled=true;stage.hidden=false;stage.style.display='grid';full.hidden=false;status.textContent='Loading…';
  try{
   await startFlash(stage,'./assets/bullet-heaven-2.swf');
