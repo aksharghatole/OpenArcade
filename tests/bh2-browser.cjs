@@ -15,6 +15,21 @@ const fs=require('node:fs');
  await page.route('**/*',route=>{if(route.request().url().startsWith('http://127.0.0.1:8000/'))return route.continue();external.push(route.request().url());return route.abort();});
  try{
   await page.goto(base,{waitUntil:'load'});
+  // Verify the approved redirect without contacting external services in CI.
+  if(new URL(base).pathname.endsWith('/play.html')){
+   const target=await page.evaluate(async()=> (await import('./standalone-targets.mjs')).standaloneURL({id:'bullet-heaven-2'}));
+   if(target){
+    const expected='https://aksharghatole.github.io/BulletHeaven2/';
+    assert.equal(target,expected);
+    await page.route(expected,route=>route.fulfill({status:200,contentType:'text/html',body:'<title>Standalone navigation probe</title>'}));
+    await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:/^Start (preview|game)$/}).click()]);
+    await page.waitForLoadState('load');
+    assert.equal(await page.title(),'Standalone navigation probe');
+    await page.screenshot({path:'bh2-evidence/hub-redirect.png'});
+    await page.unroute(expected);
+    await page.goto(new URL('/candidate-bh2/',base).href,{waitUntil:'load'});
+   }
+  }
   const probe=await page.evaluate(()=>{
    class Probe extends HTMLElement{}
    customElements.define('openarcade-probe',Probe);
