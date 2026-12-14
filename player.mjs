@@ -21,6 +21,6 @@ else{
  $('title').textContent=game.title;$('info').textContent=game.description+' · '+game.credit;
  $('controls').textContent=game.kind==='flash'?'Use in-game controls. Save and multiplayer compatibility remain unverified.':'Controls and save support will be confirmed after browser gameplay testing.';
  if(!isAvailable(game)){status.textContent=game.developmentStatus||'Official SWF checksum matched. Browser startup verification pending.';}
- else{start.hidden=false;status.textContent='Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
+ else{start.hidden=false;status.textContent=standaloneURL(game)?'Verified standalone launch. Opens the separate game site; offline availability is not guaranteed.':'Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
 }
 full.addEventListener('click',async()=>{try{await stage.requestFullscreen();}catch{status.textContent='Fullscreen unavailable.';}});
