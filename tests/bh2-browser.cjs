@@ -21,6 +21,14 @@ const fs=require('node:fs');
    if(target){
     const expected='https://aksharghatole.github.io/BulletHeaven2/';
     assert.equal(target,expected);
+    // Simulate an initially offline player load while keeping local test assets reachable.
+    const offlinePage=await browser.newPage();
+    try{
+     await offlinePage.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+     await offlinePage.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8000/')?route.continue():route.abort());
+     await offlinePage.goto(base,{waitUntil:'load'});
+     assert.match(await offlinePage.locator('#status').textContent(),/offline/i);
+    }finally{await offlinePage.close();}
     // Simulate connectivity changes without contacting the standalone host.
     await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));});
     await page.getByRole('button',{name:'Open standalone game',exact:true}).click();
