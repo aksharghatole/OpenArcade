@@ -25,7 +25,7 @@ else{
  $('title').textContent=game.title;$('info').textContent=game.description+' · '+game.credit;
  $('controls').textContent=game.kind==='flash'?'Use in-game controls. Save and multiplayer compatibility remain unverified.':'Controls and save support will be confirmed after browser gameplay testing.';
  if(!isAvailable(game)){status.textContent=game.developmentStatus||'Official SWF checksum matched. Browser startup verification pending.';}
- else{start.hidden=false;if(standaloneURL(game))start.textContent='Open standalone game';status.textContent=standaloneURL(game)?'Verified standalone launch. Opens the separate game site; offline availability is not guaranteed.':'Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
+ else{start.hidden=false;if(standaloneURL(game))start.textContent='Open standalone game';status.textContent=standaloneURL(game)?(navigator.onLine===false?'You are offline. Reconnect before opening the standalone game.':'Verified standalone launch. Opens the separate game site; offline availability is not guaranteed.'):'Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
 }
 window.addEventListener('online',()=>{if(isAvailable(game)&&standaloneURL(game))status.textContent='Connection restored. Open the standalone game when ready.';});
 window.addEventListener('offline',()=>{if(isAvailable(game)&&standaloneURL(game))status.textContent='You are offline. Reconnect before opening the standalone game.';});
