@@ -28,14 +28,16 @@ const fs=require('node:fs');
      await offlinePage.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8000/')?route.continue():route.abort());
      await offlinePage.goto(base,{waitUntil:'load'});
      assert.match(await offlinePage.locator('#status').textContent(),/offline/i);
+     assert.equal(await offlinePage.locator('#start').isDisabled(),true);
     }finally{await offlinePage.close();}
     // Simulate connectivity changes without contacting the standalone host.
     await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));});
-    await page.getByRole('button',{name:'Open standalone game',exact:true}).click();
+    assert.equal(await page.locator('#start').isDisabled(),true);
     assert.match(await page.locator('#status').textContent(),/offline/i);
     assert.equal(page.url(),base);
     await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'));});
     assert.match(await page.locator('#status').textContent(),/Connection restored/);
+    assert.equal(await page.locator('#start').isEnabled(),true);
     await page.evaluate(()=>{delete navigator.onLine;});
     await page.route(expected,route=>route.fulfill({status:200,contentType:'text/html',body:'<title>Standalone navigation probe</title>'}));
     await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:'Open standalone game',exact:true}).click()]);
