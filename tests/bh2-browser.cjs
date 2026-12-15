@@ -21,6 +21,14 @@ const fs=require('node:fs');
    if(target){
     const expected='https://aksharghatole.github.io/BulletHeaven2/';
     assert.equal(target,expected);
+    // Simulate connectivity changes without contacting the standalone host.
+    await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));});
+    await page.getByRole('button',{name:'Open standalone game',exact:true}).click();
+    assert.match(await page.locator('#status').textContent(),/offline/i);
+    assert.equal(page.url(),base);
+    await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'));});
+    assert.match(await page.locator('#status').textContent(),/Connection restored/);
+    await page.evaluate(()=>{delete navigator.onLine;});
     await page.route(expected,route=>route.fulfill({status:200,contentType:'text/html',body:'<title>Standalone navigation probe</title>'}));
     await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:'Open standalone game',exact:true}).click()]);
     await page.waitForLoadState('load');
