@@ -8,7 +8,11 @@ stage.style.display='none';
 async function run(){
  if(!isAvailable(game))return;
  const target=standaloneURL(game);
- if(target){location.assign(target);return;}
+ if(target){
+  if(navigator.onLine===false){status.textContent='You are offline. Reconnect before opening the standalone game; offline installation is not verified.';return;}
+  try{location.assign(target);}catch{status.textContent='Unable to open the standalone game. Please try again.';}
+  return;
+ }
  start.disabled=true;stage.hidden=false;stage.style.display='grid';full.hidden=false;status.textContent='Loading…';
  try{
   await startFlash(stage,'./assets/bullet-heaven-2.swf');
@@ -21,6 +25,6 @@ else{
  $('title').textContent=game.title;$('info').textContent=game.description+' · '+game.credit;
  $('controls').textContent=game.kind==='flash'?'Use in-game controls. Save and multiplayer compatibility remain unverified.':'Controls and save support will be confirmed after browser gameplay testing.';
  if(!isAvailable(game)){status.textContent=game.developmentStatus||'Official SWF checksum matched. Browser startup verification pending.';}
- else{start.hidden=false;status.textContent=standaloneURL(game)?'Verified standalone launch. Opens the separate game site; offline availability is not guaranteed.':'Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
+ else{start.hidden=false;if(standaloneURL(game))start.textContent='Open standalone game';status.textContent=standaloneURL(game)?'Verified standalone launch. Opens the separate game site; offline availability is not guaranteed.':'Experimental browser preview. Press Start game to load the original sponsored edition.';start.addEventListener('click',run);}
 }
 full.addEventListener('click',async()=>{try{await stage.requestFullscreen();}catch{status.textContent='Fullscreen unavailable.';}});
