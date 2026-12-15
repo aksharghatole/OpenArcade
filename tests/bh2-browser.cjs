@@ -15,6 +15,27 @@ const fs=require('node:fs');
  await page.route('**/*',route=>{if(route.request().url().startsWith('http://127.0.0.1:8000/'))return route.continue();external.push(route.request().url());return route.abort();});
  try{
   await page.goto(base,{waitUntil:'load'});
+  if(new URL(base).pathname.endsWith('/play.html')){
+  // Catalogue gates must remain truthful even when the hub itself loads successfully.
+  const library=await browser.newPage();
+  try{
+   await library.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8000/')?route.continue():route.abort());
+   await library.goto(new URL('index.html',base).href,{waitUntil:'load'});
+   const cards=library.locator('#games article');
+   assert.equal(await cards.count(),3);
+   assert.deepEqual(await cards.locator('h3').allTextContents(),['Bullet Heaven 2','The Battle for Wesnoth','Speed Dreams']);
+   const gates=await library.evaluate(async()=>{
+    const {standaloneURL}=await import('./standalone-targets.mjs');
+    return [undefined,{}, {id:'constructor'},{id:'__proto__'},{id:'wesnoth'},{id:'speed-dreams'}].map(standaloneURL);
+   });
+   assert.deepEqual(gates,[null,null,null,null,null]);
+   for(const title of ['The Battle for Wesnoth','Speed Dreams']){
+    const card=cards.filter({has:library.getByRole('heading',{name:title,exact:true})});
+    assert.equal(await card.locator('.badge').textContent(),'IN DEVELOPMENT');
+    assert.equal(await card.getByRole('link',{name:'Integration status'}).count(),1);
+   }
+  }finally{await library.close();}
+  }
   // Verify the approved redirect without contacting external services in CI.
   if(new URL(base).pathname.endsWith('/play.html')){
    const target=await page.evaluate(async()=> (await import('./standalone-targets.mjs')).standaloneURL({id:'bullet-heaven-2'}));
