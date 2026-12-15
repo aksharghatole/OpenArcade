@@ -22,7 +22,7 @@ const fs=require('node:fs');
     const expected='https://aksharghatole.github.io/BulletHeaven2/';
     assert.equal(target,expected);
     await page.route(expected,route=>route.fulfill({status:200,contentType:'text/html',body:'<title>Standalone navigation probe</title>'}));
-    await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:/^Start (preview|game)$/}).click()]);
+    await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:'Open standalone game',exact:true}).click()]);
     await page.waitForLoadState('load');
     assert.equal(await page.title(),'Standalone navigation probe');
     await page.screenshot({path:'bh2-evidence/hub-redirect.png'});
