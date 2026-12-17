@@ -51,6 +51,12 @@ const fs=require('node:fs');
      assert.match(await offlinePage.locator('#status').textContent(),/offline/i);
      assert.equal(await offlinePage.locator('#start').isDisabled(),true);
     }finally{await offlinePage.close();}
+    // A connectivity change may precede the offline event.
+    await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+    await page.getByRole('button',{name:'Open standalone game',exact:true}).click();
+    assert.equal(await page.locator('#start').isDisabled(),true);
+    assert.match(await page.locator('#status').textContent(),/offline/i);
+    assert.equal(page.url(),base);
     // Simulate connectivity changes without contacting the standalone host.
     await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));});
     assert.equal(await page.locator('#start').isDisabled(),true);
