@@ -9,7 +9,7 @@ async function run(){
  if(!isAvailable(game))return;
  const target=standaloneURL(game);
  if(target){
-  if(navigator.onLine===false){status.textContent='You are offline. Reconnect before opening the standalone game; offline installation is not verified.';return;}
+  if(navigator.onLine===false){start.disabled=true;status.textContent='You are offline. Reconnect before opening the standalone game; offline installation is not verified.';return;}
   try{location.assign(target);}catch{status.textContent='Unable to open the standalone game. Please try again.';}
   return;
  }
