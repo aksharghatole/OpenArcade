@@ -28,7 +28,7 @@ const fs=require('node:fs');
     const {standaloneURL}=await import('./standalone-targets.mjs');
     return [undefined,{}, {id:'constructor'},{id:'__proto__'},{id:'wesnoth'},{id:'speed-dreams'}].map(standaloneURL);
    });
-   assert.deepEqual(gates,[null,null,null,null,null]);
+   assert.deepEqual(gates,[null,null,null,null,null,null]);
    for(const title of ['The Battle for Wesnoth','Speed Dreams']){
     const card=cards.filter({has:library.getByRole('heading',{name:title,exact:true})});
     assert.equal(await card.locator('.badge').textContent(),'IN DEVELOPMENT');
