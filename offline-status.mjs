@@ -66,7 +66,10 @@ export async function getOfflineStatus(game, {
 
     let present = 0;
     for (const asset of assets) {
-      if (await cache.match(asset.href)) present += 1;
+      // CacheStorage can contain error responses too (for example a cached
+      // 404). Only successful same-origin responses prove an asset is ready.
+      const response = await cache.match(asset.href);
+      if (response?.ok === true) present += 1;
     }
 
     if (present === assets.length) return status('installed', 'Available offline');
