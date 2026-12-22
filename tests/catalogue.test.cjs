@@ -14,3 +14,36 @@ test('public shell has no retired titles or distributor route',()=>{
  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);
 });
 test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\/|\.swf|gamedistribution\.com/);});
+
+test('offline status never claims an unmanifested or external candidate is installed',async()=>{
+ const {getOfflineStatus}=await import('../offline-status.mjs');
+ let touched=false;
+ const cacheStorage={has:async()=>{touched=true;return true;},open:async()=>{touched=true;return {match:async()=>true};}};
+ assert.deepEqual(await getOfflineStatus({id:'wesnoth',kind:'wasm'},{cacheStorage}),{state:'unavailable',label:'Offline unavailable'});
+ assert.equal(touched,false);
+});
+test('offline status requires a game-owned cache and same-scope asset manifest',async()=>{
+ const {getOfflineStatus}=await import('../offline-status.mjs');
+ const baseURL='https://arcade.test/OpenArcade/';
+ const cacheStorage={has:async()=>true,open:async()=>({match:async()=>true})};
+ const game={id:'dark-room',offline:{cacheName:'openarcade-game-dark-room-v1',assets:['games/dark-room/index.html','games/dark-room/main.js']}};
+ assert.deepEqual(await getOfflineStatus({...game,offline:{...game.offline,cacheName:'openarcade-shell-v1'}},{cacheStorage,baseURL}),{state:'invalid-manifest',label:'Offline package invalid'});
+ assert.deepEqual(await getOfflineStatus({...game,offline:{...game.offline,assets:['https://third-party.example/game.js']}},{cacheStorage,baseURL}),{state:'invalid-manifest',label:'Offline package invalid'});
+});
+test('offline readiness is based on every exact cached asset',async()=>{
+ const {getOfflineStatus}=await import('../offline-status.mjs');
+ const baseURL='https://arcade.test/OpenArcade/';
+ const game={id:'dark-room',offline:{cacheName:'openarcade-game-dark-room-v1',assets:['games/dark-room/index.html','games/dark-room/main.js']}};
+ const urls=game.offline.assets.map(asset=>new URL(asset,baseURL).href);
+ const storage=present=>({has:async name=>name===game.offline.cacheName,open:async()=>({match:async url=>present.has(url)?{}:undefined})});
+ assert.deepEqual(await getOfflineStatus(game,{cacheStorage:storage(new Set(urls)),baseURL}),{state:'installed',label:'Available offline'});
+ assert.deepEqual(await getOfflineStatus(game,{cacheStorage:storage(new Set([urls[0]])),baseURL}),{state:'incomplete',label:'Offline files incomplete (1/2)'});
+ assert.deepEqual(await getOfflineStatus(game,{cacheStorage:storage(new Set()),baseURL}),{state:'not-installed',label:'Not installed offline'});
+});
+test('offline storage errors are reported without claiming installation',async()=>{
+ const {getOfflineStatus}=await import('../offline-status.mjs');
+ const game={id:'dark-room',offline:{cacheName:'openarcade-game-dark-room-v1',assets:['games/dark-room/index.html']}};
+ const cacheStorage={has:async()=>{throw new Error('quota unavailable');},open:async()=>({match:async()=>true})};
+ assert.deepEqual(await getOfflineStatus(game,{cacheStorage,baseURL:'https://arcade.test/OpenArcade/'}),{state:'storage-error',label:'Offline storage could not be checked'});
+ assert.deepEqual(await getOfflineStatus(game,{cacheStorage:null,baseURL:'https://arcade.test/OpenArcade/'}),{state:'unsupported',label:'Offline status unavailable'});
+});
