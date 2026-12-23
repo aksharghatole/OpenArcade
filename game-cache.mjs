@@ -1,0 +1,50 @@
+const CACHE_PREFIX='openarcade-game-v1-';
+const ID=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const VERSION=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+
+function validateManifest(manifest){
+ if(!manifest||manifest.cacheOwner!=='openarcade-game'||!ID.test(manifest.id||'')||!VERSION.test(manifest.version||'')||!Array.isArray(manifest.assets)||manifest.assets.length===0)throw new TypeError('Invalid offline game manifest');
+ const assets=[...new Set(manifest.assets)];
+ if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.startsWith('\\\\')||asset.includes('\\\\')))throw new TypeError('Offline assets must be unique relative paths');
+ return assets;
+}
+
+export function gameCacheName(manifest){
+ validateManifest(manifest);
+ return CACHE_PREFIX+manifest.id+'-'+manifest.version;
+}
+
+function resolveAssets(manifest,baseURL){
+ const base=new URL(baseURL);
+ if(base.protocol!=='https:'&&base.hostname!=='localhost'&&base.hostname!=='127.0.0.1')throw new TypeError('Offline installation requires a secure local origin');
+ const assets=validateManifest(manifest).map(path=>{
+  const url=new URL(path,base);
+  if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)||url.search||url.hash)throw new TypeError('Offline asset escapes the game origin or scope');
+  return url.href;
+ });
+ return assets;
+}
+
+export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch}={}){
+ if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
+ const name=gameCacheName(manifest);
+ const urls=resolveAssets(manifest,baseURL);
+ const cache=await cachesAPI.open(name);
+ try{
+  for(const url of urls){
+   const response=await fetcher(url,{cache:'no-store'});
+   if(!response||!response.ok)throw new Error('Offline asset request failed: '+url);
+   await cache.put(url,response.clone());
+  }
+  for(const url of urls)if(!await cache.match(url))throw new Error('Offline asset verification failed: '+url);
+  return {cacheName:name,assetCount:urls.length,installed:true};
+ }catch(error){
+  await cachesAPI.delete(name);
+  throw error;
+ }
+}
+
+export async function removeGameAssets(manifest,cachesAPI){
+ if(!cachesAPI||typeof cachesAPI.delete!=='function')throw new TypeError('CacheStorage is required');
+ return cachesAPI.delete(gameCacheName(manifest));
+}
