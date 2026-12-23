@@ -5,7 +5,7 @@ const VERSION=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 function validateManifest(manifest){
  if(!manifest||manifest.cacheOwner!=='openarcade-game'||!ID.test(manifest.id||'')||!VERSION.test(manifest.version||'')||!Array.isArray(manifest.assets)||manifest.assets.length===0)throw new TypeError('Invalid offline game manifest');
  const assets=[...new Set(manifest.assets)];
- if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.startsWith('\\\\')||asset.includes('\\\\')))throw new TypeError('Offline assets must be unique relative paths');
+ if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.includes('\\')))throw new TypeError('Offline assets must be unique relative paths');
  return assets;
 }
 
@@ -17,9 +17,10 @@ export function gameCacheName(manifest){
 function resolveAssets(manifest,baseURL){
  const base=new URL(baseURL);
  if(base.protocol!=='https:'&&base.hostname!=='localhost'&&base.hostname!=='127.0.0.1')throw new TypeError('Offline installation requires a secure local origin');
+ const scopePath=base.pathname.endsWith('/')?base.pathname:base.pathname+'/';
  const assets=validateManifest(manifest).map(path=>{
   const url=new URL(path,base);
-  if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)||url.search||url.hash)throw new TypeError('Offline asset escapes the game origin or scope');
+  if(url.origin!==base.origin||!url.pathname.startsWith(scopePath)||url.search||url.hash)throw new TypeError('Offline asset escapes the game origin or scope');
   return url.href;
  });
  return assets;
