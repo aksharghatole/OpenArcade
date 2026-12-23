@@ -50,8 +50,8 @@ test('root worker activation removes only obsolete shell caches',async()=>{
  assert.equal(worker.claimed,true);
 });
 
-test('missing nested game navigations are not answered with the catalogue shell',()=>{
- const worker=loadRootServiceWorker();
+test('missing nested game navigations are not answered with the catalogue shell',async()=>{
+ const worker=await loadRootServiceWorker();
  const fetchHandler=worker.listeners.get('fetch');
  let intercepted=false;
  fetchHandler({
