@@ -5,6 +5,7 @@ function memoryCaches(initial=[]){
  const stores=new Map(initial.map(name=>[name,new Map()]));
  return {
   stores,
+  async keys(){return [...stores.keys()];},
   async open(name){if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name);return {
    async put(key,value){store.set(key,value);},
    async match(key){return store.get(key);}
@@ -44,6 +45,17 @@ test('removal deletes only the selected game and rejects unowned cache names',as
  assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
  assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game-1'),true);
  await assert.rejects(removeGameAssets({...manifest,cacheOwner:'shell'},cachesAPI),/Invalid offline game manifest/);
+});
+
+
+test('retrying an installed version cannot destroy its existing cache',async()=>{
+ const name='openarcade-game-v1-dark-room-1.2.0';
+ const cachesAPI=memoryCaches([name,'openarcade-shell-v10']);
+ cachesAPI.stores.get(name).set('https://arcade.example/library/games/dark-room/index.html','previous-install');
+ const {installGameAssets}=await import('../game-cache.mjs');
+ await assert.rejects(installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('replacement')}),/already cached/);
+ assert.equal(cachesAPI.stores.get(name).get('https://arcade.example/library/games/dark-room/index.html'),'previous-install');
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
 });
 
 test('manifest rejects traversal, cross-origin paths and ambiguous asset URLs',async()=>{
