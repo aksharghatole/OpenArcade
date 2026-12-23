@@ -27,7 +27,7 @@ else{
  $('controls').textContent=game.kind==='flash'?'Use in-game controls. Save and multiplayer compatibility remain unverified.':'Controls and save support will be confirmed after browser gameplay testing.';
  const state=launchState(game,navigator.onLine!==false);
  status.textContent=state.message;
- if(isAvailable(game)){start.hidden=false;if(state.kind==='external'){start.textContent='Open standalone game';start.disabled=state.kind==='offline';}start.addEventListener('click',run);}
+ if(isAvailable(game)){start.hidden=false;if(state.kind==='external'||state.kind==='offline'){start.textContent='Open standalone game';start.disabled=state.kind==='offline';}start.addEventListener('click',run);}
 }
 window.addEventListener('online',()=>{if(isAvailable(game)&&standaloneURL(game)){start.disabled=false;status.textContent=launchState(game,true).message;}});
 window.addEventListener('offline',()=>{if(isAvailable(game)&&standaloneURL(game)){start.disabled=true;status.textContent=launchState(game,false).message;}});
