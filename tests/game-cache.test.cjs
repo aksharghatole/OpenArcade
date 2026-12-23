@@ -1,0 +1,56 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+
+function memoryCaches(initial=[]){
+ const stores=new Map(initial.map(name=>[name,new Map()]));
+ return {
+  stores,
+  async open(name){if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name);return {
+   async put(key,value){store.set(key,value);},
+   async match(key){return store.get(key);}
+  };},
+  async delete(name){return stores.delete(name);}
+ };
+}
+const manifest={cacheOwner:'openarcade-game',id:'dark-room',version:'1.2.0',assets:['./games/dark-room/index.html','./games/dark-room/game.js']};
+const baseURL='https://arcade.example/library/';
+
+test('offline install caches and verifies only the manifest assets',async()=>{
+ const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-other-game-1']);
+ const fetched=[];
+ const result=await import('../game-cache.mjs').then(({installGameAssets})=>installGameAssets(manifest,{
+  baseURL,cachesAPI,fetcher:async url=>{fetched.push(url);return new Response('asset',{status:200});}
+ }));
+ assert.deepEqual(result,{cacheName:'openarcade-game-v1-dark-room-1.2.0',assetCount:2,installed:true});
+ assert.equal(fetched.length,2);
+ assert.equal(cachesAPI.stores.get('openarcade-shell-v10').size,0);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game-1'),true);
+ assert.equal(cachesAPI.stores.get(result.cacheName).size,2);
+});
+
+test('failed or non-successful asset fetch rolls back only that game cache',async()=>{
+ const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-other-game-1']);
+ const {installGameAssets}=await import('../game-cache.mjs');
+ await assert.rejects(installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('missing',{status:404})}),/request failed/);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-dark-room-1.2.0'),false);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game-1'),true);
+});
+
+test('removal deletes only the selected game and rejects unowned cache names',async()=>{
+ const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-dark-room-1.2.0','openarcade-game-v1-other-game-1']);
+ const {removeGameAssets}=await import('../game-cache.mjs');
+ assert.equal(await removeGameAssets(manifest,cachesAPI),true);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game-1'),true);
+ await assert.rejects(removeGameAssets({...manifest,cacheOwner:'shell'},cachesAPI),/Invalid offline game manifest/);
+});
+
+test('manifest rejects traversal, cross-origin paths and ambiguous asset URLs',async()=>{
+ const {installGameAssets}=await import('../game-cache.mjs');
+ const cachesAPI=memoryCaches();
+ for(const assets of [['../outside.js'],['https://other.example/game.js'],['./game.js?token=x'],['./a.js','./a.js']]){
+  await assert.rejects(installGameAssets({...manifest,assets},{baseURL,cachesAPI,fetcher:async()=>new Response('ok')}),/Invalid offline game manifest|escapes/);
+ }
+ assert.equal(cachesAPI.stores.size,0);
+});
