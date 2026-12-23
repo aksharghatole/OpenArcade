@@ -11,7 +11,8 @@ function validateManifest(manifest){
 
 export function gameCacheName(manifest){
  validateManifest(manifest);
- return CACHE_PREFIX+manifest.id+'-'+manifest.version;
+ // IDs cannot contain `--`, so this delimiter keeps the ID/version boundary unambiguous.
+ return CACHE_PREFIX+manifest.id+'--'+manifest.version;
 }
 
 function resolveAssets(manifest,baseURL){
