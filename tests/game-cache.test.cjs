@@ -49,7 +49,7 @@ test('removal deletes only the selected game and rejects unowned cache names',as
 test('manifest rejects traversal, cross-origin paths and ambiguous asset URLs',async()=>{
  const {installGameAssets}=await import('../game-cache.mjs');
  const cachesAPI=memoryCaches();
- for(const assets of [['../outside.js'],['https://other.example/game.js'],['./game.js?token=x'],['./a.js','./a.js']]){
+ for(const assets of [['../outside.js'],['..\\\\outside.js'],['./../library-evil/payload.js'],['https://other.example/game.js'],['./game.js?token=x'],['./a.js','./a.js']]){
   await assert.rejects(installGameAssets({...manifest,assets},{baseURL,cachesAPI,fetcher:async()=>new Response('ok')}),/Invalid offline game manifest|escapes/);
  }
  assert.equal(cachesAPI.stores.size,0);
