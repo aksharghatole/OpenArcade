@@ -30,6 +30,8 @@ export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=glob
  if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
  const name=gameCacheName(manifest);
  const urls=resolveAssets(manifest,baseURL);
+ if(typeof cachesAPI.keys!=='function')throw new TypeError('CacheStorage keys are required');
+ if((await cachesAPI.keys()).includes(name))throw new Error('Game version is already cached; remove it before reinstalling');
  const cache=await cachesAPI.open(name);
  try{
   for(const url of urls){
