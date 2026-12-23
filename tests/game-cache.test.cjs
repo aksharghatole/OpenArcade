@@ -22,7 +22,7 @@ test('offline install caches and verifies only the manifest assets',async()=>{
  const result=await import('../game-cache.mjs').then(({installGameAssets})=>installGameAssets(manifest,{
   baseURL,cachesAPI,fetcher:async url=>{fetched.push(url);return new Response('asset',{status:200});}
  }));
- assert.deepEqual(result,{cacheName:'openarcade-game-v1-dark-room-1.2.0',assetCount:2,installed:true});
+ assert.deepEqual(result,{cacheName:'openarcade-game-v1-dark-room--1.2.0',assetCount:2,installed:true});
  assert.equal(fetched.length,2);
  assert.equal(cachesAPI.stores.get('openarcade-shell-v10').size,0);
  assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game-1'),true);
@@ -65,4 +65,13 @@ test('manifest rejects traversal, cross-origin paths and ambiguous asset URLs',a
   await assert.rejects(installGameAssets({...manifest,assets},{baseURL,cachesAPI,fetcher:async()=>new Response('ok')}),/Invalid offline game manifest|escapes/);
  }
  assert.equal(cachesAPI.stores.size,0);
+});
+
+test('cache namespace separates IDs from versions without delimiter collisions',async()=>{
+ const {gameCacheName}=await import('../game-cache.mjs');
+ const left={...manifest,id:'a-b',version:'c'};
+ const right={...manifest,id:'a',version:'b-c'};
+ assert.notEqual(gameCacheName(left),gameCacheName(right));
+ assert.equal(gameCacheName(left),'openarcade-game-v1-a-b--c');
+ assert.equal(gameCacheName(right),'openarcade-game-v1-a--b-c');
 });
