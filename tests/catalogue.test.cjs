@@ -14,3 +14,49 @@ test('public shell has no retired titles or distributor route',()=>{
  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);
 });
 test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\/|\.swf|gamedistribution\.com/);});
+
+
+const vm = require('node:vm');
+
+async function loadRootServiceWorker({cacheNames = []} = {}) {
+ const listeners = new Map();
+ const deleted = [];
+ let claimed = false;
+ const self = {
+  registration: {scope: 'https://example.test/OpenArcade/'},
+  clients: {claim: async () => { claimed = true; }},
+  addEventListener: (name, handler) => listeners.set(name, handler)
+ };
+ const caches = {
+  keys: async () => [...cacheNames],
+  delete: async name => { deleted.push(name); return true; }
+ };
+ const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+ vm.runInNewContext(source, {self, caches, URL});
+ return {listeners, deleted, get claimed(){return claimed;}};
+}
+
+test('root worker activation removes only obsolete shell caches',async()=>{
+ const worker=await loadRootServiceWorker({cacheNames:[
+  'openarcade-shell-three-game-library-v9',
+  'openarcade-shell-three-game-library-v10',
+  'openarcade-game-bullet-heaven-2-v1',
+  'unrelated-origin-cache'
+ ]});
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.equal(worker.claimed,true);
+});
+
+test('missing nested game navigations are not answered with the catalogue shell',async()=>{
+ const worker=await loadRootServiceWorker();
+ const fetchHandler=worker.listeners.get('fetch');
+ let intercepted=false;
+ fetchHandler({
+  request:{method:'GET',url:'https://example.test/OpenArcade/games/missing/index.html'},
+  respondWith:()=>{intercepted=true;}
+ });
+ assert.equal(intercepted,false);
+});
