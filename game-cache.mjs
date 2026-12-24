@@ -5,7 +5,7 @@ const VERSION=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 function validateManifest(manifest){
  if(!manifest||manifest.cacheOwner!=='openarcade-game'||!ID.test(manifest.id||'')||!VERSION.test(manifest.version||'')||!Array.isArray(manifest.assets)||manifest.assets.length===0)throw new TypeError('Invalid offline game manifest');
  const assets=[...new Set(manifest.assets)];
- if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.includes('\\')))throw new TypeError('Offline assets must be unique relative paths');
+ if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.includes('\\\\')))throw new TypeError('Offline assets must be unique relative paths');
  return assets;
 }
 
@@ -24,7 +24,7 @@ function resolveAssets(manifest,baseURL){
   if(url.origin!==base.origin||!url.pathname.startsWith(scopePath)||url.search||url.hash)throw new TypeError('Offline asset escapes the game origin or scope');
   return url.href;
  });
- return assets;
+ return {assets,origin:base.origin,scopePath};
 }
 
 function throwIfAborted(signal){
@@ -38,25 +38,29 @@ function throwIfAborted(signal){
 export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch,signal}={}){
  if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
  const name=gameCacheName(manifest);
- const urls=resolveAssets(manifest,baseURL);
+ const {assets,origin,scopePath}=resolveAssets(manifest,baseURL);
  if(typeof cachesAPI.keys!=='function')throw new TypeError('CacheStorage keys are required');
  throwIfAborted(signal);
  if((await cachesAPI.keys()).includes(name))throw new Error('Game version is already cached; remove it before reinstalling');
  const cache=await cachesAPI.open(name);
  try{
-  for(const url of urls){
+  for(const url of assets){
    throwIfAborted(signal);
    const response=await fetcher(url,{cache:'no-store',signal});
    throwIfAborted(signal);
    if(!response||!response.ok)throw new Error('Offline asset request failed: '+url);
+   // Fetch follows redirects by default. Never let a same-origin manifest cache a
+   // response that ultimately came from another origin or escaped this app scope.
+   const finalURL=new URL(response.url||url);
+   if(finalURL.origin!==origin||!finalURL.pathname.startsWith(scopePath)||finalURL.username||finalURL.password)throw new Error('Offline asset redirect escaped game origin or scope: '+url);
    await cache.put(url,response.clone());
   }
-  for(const url of urls){
+  for(const url of assets){
    throwIfAborted(signal);
    if(!await cache.match(url))throw new Error('Offline asset verification failed: '+url);
   }
   throwIfAborted(signal);
-  return {cacheName:name,assetCount:urls.length,installed:true};
+  return {cacheName:name,assetCount:assets.length,installed:true};
  }catch(error){
   await cachesAPI.delete(name);
   throw error;
