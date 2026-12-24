@@ -15,12 +15,12 @@ test('public shell has no retired titles or distributor route',()=>{
 });
 test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\/|\.swf|gamedistribution\.com/);});
 
-
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = []} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }} = {}) {
  const listeners = new Map();
  const deleted = [];
+ const matched = [];
  let claimed = false;
  const self = {
   registration: {scope: 'https://example.test/OpenArcade/'},
@@ -29,11 +29,15 @@ async function loadRootServiceWorker({cacheNames = []} = {}) {
  };
  const caches = {
   keys: async () => [...cacheNames],
-  delete: async name => { deleted.push(name); return true; }
+  delete: async name => { deleted.push(name); return true; },
+  open: async name => ({
+   addAll: async () => {},
+   match: async url => { matched.push({name, url}); return cachedResponse; }
+  })
  };
  const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
- vm.runInNewContext(source, {self, caches, URL});
- return {listeners, deleted, get claimed(){return claimed;}};
+ vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, Response: {error: () => ({type: 'error'})}});
+ return {listeners, deleted, matched, get claimed(){return claimed;}};
 }
 
 test('root worker activation removes only obsolete shell caches',async()=>{
@@ -59,4 +63,19 @@ test('missing nested game navigations are not answered with the catalogue shell'
   respondWith:()=>{intercepted=true;}
  });
  assert.equal(intercepted,false);
+});
+
+test('offline shell fallback matches cached path when request has a query string',async()=>{
+ const cachedResponse={from:'shell-cache'};
+ const worker=await loadRootServiceWorker({cachedResponse});
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/index.html?theme=dark'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,cachedResponse);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v10',
+  url:'https://example.test/OpenArcade/index.html'
+ }]);
 });
