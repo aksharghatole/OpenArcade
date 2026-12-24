@@ -75,3 +75,21 @@ test('cache namespace separates IDs from versions without delimiter collisions',
  assert.equal(gameCacheName(left),'openarcade-game-v1-a-b--c');
  assert.equal(gameCacheName(right),'openarcade-game-v1-a--b-c');
 });
+
+test('cancelling an offline install rolls back only its partial game cache',async()=>{
+ const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-other-game--1']);
+ const controller=new AbortController();
+ const calls=[];
+ const {installGameAssets}=await import('../game-cache.mjs');
+ await assert.rejects(installGameAssets(manifest,{baseURL,cachesAPI,signal:controller.signal,fetcher:async(url,options)=>{
+  calls.push({url,signal:options.signal});
+  if(calls.length===2)controller.abort();
+  return new Response('asset',{status:200});
+ }}),error=>error.name==='AbortError');
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].signal,controller.signal);
+ assert.equal(calls[1].signal,controller.signal);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-dark-room--1.2.0'),false);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
+});
