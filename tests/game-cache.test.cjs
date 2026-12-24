@@ -93,3 +93,19 @@ test('cancelling an offline install rolls back only its partial game cache',asyn
  assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
  assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
 });
+
+test('offline install rejects redirects outside the app origin or path and rolls back',async()=>{
+ const {installGameAssets,gameCacheName}=await import('../game-cache.mjs');
+ for(const finalURL of ['https://outside.example/payload.js','https://arcade.example/library-escape/payload.js']){
+  const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-other-game--1']);
+  const response=new Response('redirected asset',{status:200});
+  Object.defineProperty(response,'url',{value:finalURL});
+  await assert.rejects(
+   installGameAssets({...manifest,assets:['./games/dark-room/game.js']},{baseURL,cachesAPI,fetcher:async()=>response}),
+   /redirect escaped game origin or scope/
+  );
+  assert.equal(cachesAPI.stores.has(gameCacheName(manifest)),false);
+  assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+  assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
+ }
+});
