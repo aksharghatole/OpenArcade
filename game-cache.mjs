@@ -27,20 +27,35 @@ function resolveAssets(manifest,baseURL){
  return assets;
 }
 
-export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch}={}){
+function throwIfAborted(signal){
+ if(signal?.aborted){
+  const error=new Error('Offline installation was cancelled');
+  error.name='AbortError';
+  throw error;
+ }
+}
+
+export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch,signal}={}){
  if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
  const name=gameCacheName(manifest);
  const urls=resolveAssets(manifest,baseURL);
  if(typeof cachesAPI.keys!=='function')throw new TypeError('CacheStorage keys are required');
+ throwIfAborted(signal);
  if((await cachesAPI.keys()).includes(name))throw new Error('Game version is already cached; remove it before reinstalling');
  const cache=await cachesAPI.open(name);
  try{
   for(const url of urls){
-   const response=await fetcher(url,{cache:'no-store'});
+   throwIfAborted(signal);
+   const response=await fetcher(url,{cache:'no-store',signal});
+   throwIfAborted(signal);
    if(!response||!response.ok)throw new Error('Offline asset request failed: '+url);
    await cache.put(url,response.clone());
   }
-  for(const url of urls)if(!await cache.match(url))throw new Error('Offline asset verification failed: '+url);
+  for(const url of urls){
+   throwIfAborted(signal);
+   if(!await cache.match(url))throw new Error('Offline asset verification failed: '+url);
+  }
+  throwIfAborted(signal);
   return {cacheName:name,assetCount:urls.length,installed:true};
  }catch(error){
   await cachesAPI.delete(name);
