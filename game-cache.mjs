@@ -35,7 +35,13 @@ function throwIfAborted(signal){
  }
 }
 
-export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch,signal}={}){
+function reportProgress(onProgress,progress){
+ if(typeof onProgress!=='function')return;
+ // Progress observers must never be able to interrupt or roll back a valid install.
+ try{onProgress(Object.freeze(progress));}catch{}
+}
+
+export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch,signal,onProgress}={}){
  if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
  const name=gameCacheName(manifest);
  const {assets,origin,scopePath}=resolveAssets(manifest,baseURL);
@@ -44,7 +50,9 @@ export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=glob
  if((await cachesAPI.keys()).includes(name))throw new Error('Game version is already cached; remove it before reinstalling');
  const cache=await cachesAPI.open(name);
  try{
-  for(const url of assets){
+  reportProgress(onProgress,{phase:'downloading',completedAssets:0,totalAssets:assets.length});
+  for(let index=0;index<assets.length;index++){
+   const url=assets[index];
    throwIfAborted(signal);
    const response=await fetcher(url,{cache:'no-store',signal});
    throwIfAborted(signal);
@@ -54,12 +62,15 @@ export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=glob
    const finalURL=new URL(response.url||url);
    if(finalURL.origin!==origin||!finalURL.pathname.startsWith(scopePath)||finalURL.username||finalURL.password)throw new Error('Offline asset redirect escaped game origin or scope: '+url);
    await cache.put(url,response.clone());
+   reportProgress(onProgress,{phase:'downloading',completedAssets:index+1,totalAssets:assets.length,assetURL:url});
   }
+  reportProgress(onProgress,{phase:'verifying',completedAssets:assets.length,totalAssets:assets.length});
   for(const url of assets){
    throwIfAborted(signal);
    if(!await cache.match(url))throw new Error('Offline asset verification failed: '+url);
   }
   throwIfAborted(signal);
+  reportProgress(onProgress,{phase:'complete',completedAssets:assets.length,totalAssets:assets.length});
   return {cacheName:name,assetCount:assets.length,installed:true};
  }catch(error){
   await cachesAPI.delete(name);
