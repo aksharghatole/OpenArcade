@@ -132,3 +132,37 @@ test('progress observer errors cannot interrupt or roll back a valid install',as
  assert.equal(result.installed,true);
  assert.equal(cachesAPI.stores.has(result.cacheName),true);
 });
+
+test('quota failures return actionable recovery guidance and roll back only this game',async()=>{
+ const {installGameAssets,gameCacheName}=await import('../game-cache.mjs');
+ const quotaError=()=>Object.assign(new Error('storage full'),{name:'QuotaExceededError',code:22});
+ for(const failure of ['open','put']){
+  const cachesAPI=memoryCaches(['openarcade-shell-v10','openarcade-game-v1-other-game--1']);
+  if(failure==='open'){
+   const open=cachesAPI.open.bind(cachesAPI);
+   cachesAPI.open=async name=>{await open(name);throw quotaError();};
+  }else{
+   const open=cachesAPI.open.bind(cachesAPI);
+   cachesAPI.open=async name=>{const cache=await open(name);return {...cache,put:async()=>{throw quotaError();}};};
+  }
+  await assert.rejects(
+   installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('asset',{status:200})}),
+   error=>error.name==='QuotaExceededError'&&error.code==='OFFLINE_STORAGE_QUOTA'&&/Free space or remove another offline game, then retry/.test(error.message)
+  );
+  assert.equal(cachesAPI.stores.has(gameCacheName(manifest)),false);
+  assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+  assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
+ }
+});
+
+test('quota rollback failure preserves the original actionable storage error',async()=>{
+ const {installGameAssets}=await import('../game-cache.mjs');
+ const cachesAPI=memoryCaches();
+ const open=cachesAPI.open.bind(cachesAPI);
+ cachesAPI.open=async name=>{const cache=await open(name);return {...cache,put:async()=>{throw Object.assign(new Error('full'),{name:'QuotaExceededError'});}};};
+ cachesAPI.delete=async()=>{throw new Error('cleanup denied');};
+ await assert.rejects(
+  installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('asset',{status:200})}),
+  error=>error.code==='OFFLINE_STORAGE_QUOTA'&&error.cause?.name==='QuotaExceededError'
+ );
+});
