@@ -9,27 +9,90 @@ test('exactly three owner-selected titles, gated in source',async()=>{
  assert.equal(isAvailable(undefined),false);const {standaloneTargets,standaloneURL}=await import('../standalone-targets.mjs');assert.deepEqual(Object.keys(standaloneTargets),games.map(g=>g.id));for(const g of games){assert.equal(standaloneURL(g),g.id==='bullet-heaven-2'?'https://aksharghatole.github.io/BulletHeaven2/':null);assert.equal(new URL(standaloneTargets[g.id].url).origin,'https://aksharghatole.github.io');}assert.equal(standaloneURL({id:'__proto__'}),null);
  assert.equal(release.bulletHeavenVerified,false);assert.equal(release.bulletHeavenPreview,false);
 });
-test('public shell has no retired titles or distributor route',()=>{for(const p of ['index.html','catalogue.mjs','library.mjs','player.mjs','release.mjs'])assert.doesNotMatch(fs.readFileSync(path.join(root,p),'utf8'),/fireboy|watergirl|gamedistribution|containment breach|cataclysm/i);assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);});
+test('public shell has no retired titles or distributor route',()=>{
+ for(const p of ['index.html','catalogue.mjs','library.mjs','player.mjs','release.mjs'])assert.doesNotMatch(fs.readFileSync(path.join(root,p),'utf8'),/fireboy|watergirl|gamedistribution|containment breach|cataclysm/i);
+ assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);
+});
 test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\/|\.swf|gamedistribution\.com/);});
-const vm=require('node:vm');
-async function loadRootServiceWorker({cacheNames=[],cachedResponse=null,fetchImpl=async()=>{throw new Error('offline');}}={}){
- const listeners=new Map(),deleted=[],matched=[];let claimed=false;const self={registration:{scope:'https://example.test/OpenArcade/'},clients:{claim:async()=>{claimed=true;}},addEventListener:(name,handler)=>listeners.set(name,handler)};
- const caches={keys:async()=>[...cacheNames],delete:async name=>{deleted.push(name);return true;},open:async name=>({addAll:async()=>{},match:async url=>{matched.push({name,url});return cachedResponse;}})};
- const source=fs.readFileSync(path.join(root,'sw.js'),'utf8');vm.runInNewContext(source,{self,caches,URL,fetch:fetchImpl,Response:{error:()=>({type:'error'})}});return{listeners,deleted,matched,get claimed(){return claimed;}};
+
+const vm = require('node:vm');
+
+async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }} = {}) {
+ const listeners = new Map();
+ const deleted = [];
+ const matched = [];
+ let claimed = false;
+ const self = {
+  registration: {scope: 'https://example.test/OpenArcade/'},
+  clients: {claim: async () => { claimed = true; }},
+  addEventListener: (name, handler) => listeners.set(name, handler)
+ };
+ const caches = {
+  keys: async () => [...cacheNames],
+  delete: async name => { deleted.push(name); return true; },
+  open: async name => ({
+   addAll: async () => {},
+   match: async url => { matched.push({name, url}); return cachedResponse; }
+  })
+ };
+ const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+ vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, Response: {error: () => ({type: 'error'})}});
+ return {listeners, deleted, matched, get claimed(){return claimed;}};
 }
-test('root worker activation removes only obsolete shell caches',async()=>{const worker=await loadRootServiceWorker({cacheNames:['openarcade-shell-three-game-library-v9','openarcade-shell-three-game-library-v10','openarcade-game-bullet-heaven-2-v1','unrelated-origin-cache']});const pending=[];worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});await Promise.all(pending);assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);assert.equal(worker.claimed,true);});
-test('missing nested game navigations are not answered with the catalogue shell',async()=>{const worker=await loadRootServiceWorker();let intercepted=false;worker.listeners.get('fetch')({request:{method:'GET',url:'https://example.test/OpenArcade/games/missing/index.html'},respondWith:()=>{intercepted=true;}});assert.equal(intercepted,false);});
-test('offline shell fallback matches cached path when request has a query string',async()=>{const cachedResponse={from:'shell-cache'};const worker=await loadRootServiceWorker({cachedResponse});let response;worker.listeners.get('fetch')({request:{method:'GET',url:'https://example.test/OpenArcade/index.html?theme=dark'},respondWith:promise=>{response=promise;}});assert.equal(await response,cachedResponse);assert.deepEqual(worker.matched,[{name:'openarcade-shell-three-game-library-v10',url:'https://example.test/OpenArcade/index.html'}]);});
+
+test('root worker activation removes only obsolete shell caches',async()=>{
+ const worker=await loadRootServiceWorker({cacheNames:[
+  'openarcade-shell-three-game-library-v9',
+  'openarcade-shell-three-game-library-v10',
+  'openarcade-game-bullet-heaven-2-v1',
+  'unrelated-origin-cache'
+ ]});
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.equal(worker.claimed,true);
+});
+
+test('missing nested game navigations are not answered with the catalogue shell',async()=>{
+ const worker=await loadRootServiceWorker();
+ const fetchHandler=worker.listeners.get('fetch');
+ let intercepted=false;
+ fetchHandler({
+  request:{method:'GET',url:'https://example.test/OpenArcade/games/missing/index.html'},
+  respondWith:()=>{intercepted=true;}
+ });
+ assert.equal(intercepted,false);
+});
+
+test('offline shell fallback matches cached path when request has a query string',async()=>{
+ const cachedResponse={from:'shell-cache'};
+ const worker=await loadRootServiceWorker({cachedResponse});
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/index.html?theme=dark'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,cachedResponse);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v10',
+  url:'https://example.test/OpenArcade/index.html'
+ }]);
+});
 
 test('Flash runtime and game assets cannot escape the application path',async()=>{
  const {loadRuffle,mountFlash,startFlash}=await import('../flash-player.mjs');
  const previousDocument=globalThis.document,previousLocation=globalThis.location;
- globalThis.document={baseURI:'https://example.test/OpenArcade/play.html'};globalThis.location={origin:'https://example.test'};
+ globalThis.document={baseURI:'https://example.test/OpenArcade/play.html'};
+ globalThis.location={origin:'https://example.test'};
  try{
   await assert.rejects(()=>loadRuffle('../outside/ruffle.js'),/Runtime must stay inside the app/);
   const stage={replaceChildren(){throw new Error('out-of-scope asset must not mount');}};
   assert.throws(()=>mountFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
   await assert.rejects(()=>startFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
   await assert.rejects(()=>loadRuffle('https://other.example/ruffle.js'),/Runtime must stay inside the app/);
- }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;if(previousLocation===undefined)delete globalThis.location;else globalThis.location=previousLocation;}
+ }finally{
+  if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+  if(previousLocation===undefined)delete globalThis.location;else globalThis.location=previousLocation;
+ }
 });
