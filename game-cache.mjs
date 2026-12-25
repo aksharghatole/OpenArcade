@@ -41,6 +41,15 @@ function reportProgress(onProgress,progress){
  try{onProgress(Object.freeze(progress));}catch{}
 }
 
+function actionableInstallError(error){
+ if(error?.name!=='QuotaExceededError'&&error?.code!==22&&error?.code!==1014)return error;
+ const actionable=new Error('Not enough browser storage to install this game. Free space or remove another offline game, then retry.');
+ actionable.name='QuotaExceededError';
+ actionable.code='OFFLINE_STORAGE_QUOTA';
+ actionable.cause=error;
+ return actionable;
+}
+
 export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=globalThis.fetch,signal,onProgress}={}){
  if(!cachesAPI||typeof cachesAPI.open!=='function'||typeof cachesAPI.delete!=='function'||typeof fetcher!=='function')throw new TypeError('CacheStorage and fetch are required');
  const name=gameCacheName(manifest);
@@ -48,8 +57,8 @@ export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=glob
  if(typeof cachesAPI.keys!=='function')throw new TypeError('CacheStorage keys are required');
  throwIfAborted(signal);
  if((await cachesAPI.keys()).includes(name))throw new Error('Game version is already cached; remove it before reinstalling');
- const cache=await cachesAPI.open(name);
  try{
+  const cache=await cachesAPI.open(name);
   reportProgress(onProgress,{phase:'downloading',completedAssets:0,totalAssets:assets.length});
   for(let index=0;index<assets.length;index++){
    const url=assets[index];
@@ -73,8 +82,9 @@ export async function installGameAssets(manifest,{baseURL,cachesAPI,fetcher=glob
   reportProgress(onProgress,{phase:'complete',completedAssets:assets.length,totalAssets:assets.length});
   return {cacheName:name,assetCount:assets.length,installed:true};
  }catch(error){
-  await cachesAPI.delete(name);
-  throw error;
+  // Roll back only this version. A cleanup failure must not hide the original cause.
+  try{await cachesAPI.delete(name);}catch{}
+  throw actionableInstallError(error);
  }
 }
 
