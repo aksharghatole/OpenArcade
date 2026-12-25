@@ -47,7 +47,6 @@ test('removal deletes only the selected game and rejects unowned cache names',as
  await assert.rejects(removeGameAssets({...manifest,cacheOwner:'shell'},cachesAPI),/Invalid offline game manifest/);
 });
 
-
 test('retrying an installed version cannot destroy its existing cache',async()=>{
  const name='openarcade-game-v1-dark-room--1.2.0';
  const cachesAPI=memoryCaches([name,'openarcade-shell-v10']);
@@ -108,4 +107,28 @@ test('offline install rejects redirects outside the app origin or path and rolls
   assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
   assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
  }
+});
+
+test('installer reports monotonic per-asset progress and verification completion',async()=>{
+ const {installGameAssets}=await import('../game-cache.mjs');
+ const cachesAPI=memoryCaches();
+ const progress=[];
+ await installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('asset',{status:200}),onProgress:event=>progress.push(event)});
+ assert.deepEqual(progress.map(({phase,completedAssets,totalAssets})=>[phase,completedAssets,totalAssets]),[
+  ['downloading',0,2],
+  ['downloading',1,2],
+  ['downloading',2,2],
+  ['verifying',2,2],
+  ['complete',2,2]
+ ]);
+ assert.equal(progress[1].assetURL,'https://arcade.example/library/games/dark-room/index.html');
+ assert.equal(progress[2].assetURL,'https://arcade.example/library/games/dark-room/game.js');
+});
+
+test('progress observer errors cannot interrupt or roll back a valid install',async()=>{
+ const {installGameAssets}=await import('../game-cache.mjs');
+ const cachesAPI=memoryCaches();
+ const result=await installGameAssets(manifest,{baseURL,cachesAPI,fetcher:async()=>new Response('asset',{status:200}),onProgress:()=>{throw new Error('view detached');}});
+ assert.equal(result.installed,true);
+ assert.equal(cachesAPI.stores.has(result.cacheName),true);
 });
