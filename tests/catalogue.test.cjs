@@ -86,12 +86,12 @@ test('Flash runtime and game assets cannot escape the application path',async()=
  globalThis.document={baseURI:'https://example.test/OpenArcade/play.html'};
  globalThis.location={origin:'https://example.test'};
  try{
-  await assert.rejects(()=>loadRuffle('../outside/ruffle.js'),/Runtime must stay inside the app/);
+  assert.throws(()=>loadRuffle('../outside/ruffle.js'),/Runtime must stay inside the app/);
   const stage={replaceChildren(){throw new Error('out-of-scope asset must not mount');}};
   assert.throws(()=>mountFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
   assert.throws(()=>mountFlash(stage,'https://user:pass@example.test/OpenArcade/game.swf'),/Flash assets must stay inside the app/);
   await assert.rejects(()=>startFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
-  await assert.rejects(()=>loadRuffle('https://other.example/ruffle.js'),/Runtime must stay inside the app/);
+  assert.throws(()=>loadRuffle('https://other.example/ruffle.js'),/Runtime must stay inside the app/);
  }finally{
   if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
   if(previousLocation===undefined)delete globalThis.location;else globalThis.location=previousLocation;
