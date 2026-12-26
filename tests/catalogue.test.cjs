@@ -79,3 +79,21 @@ test('offline shell fallback matches cached path when request has a query string
   url:'https://example.test/OpenArcade/index.html'
  }]);
 });
+
+test('Flash runtime and game assets cannot escape the application path',async()=>{
+ const {loadRuffle,mountFlash,startFlash}=await import('../flash-player.mjs');
+ const previousDocument=globalThis.document,previousLocation=globalThis.location;
+ globalThis.document={baseURI:'https://example.test/OpenArcade/play.html'};
+ globalThis.location={origin:'https://example.test'};
+ try{
+  assert.throws(()=>loadRuffle('../outside/ruffle.js'),/Runtime must stay inside the app/);
+  const stage={replaceChildren(){throw new Error('out-of-scope asset must not mount');}};
+  assert.throws(()=>mountFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
+  assert.throws(()=>mountFlash(stage,'https://user:pass@example.test/OpenArcade/game.swf'),/Flash assets must stay inside the app/);
+  await assert.rejects(()=>startFlash(stage,'../outside/game.swf'),/Flash assets must stay inside the app/);
+  assert.throws(()=>loadRuffle('https://other.example/ruffle.js'),/Runtime must stay inside the app/);
+ }finally{
+  if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+  if(previousLocation===undefined)delete globalThis.location;else globalThis.location=previousLocation;
+ }
+});

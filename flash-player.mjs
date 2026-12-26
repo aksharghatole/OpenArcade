@@ -1,11 +1,20 @@
+// Resolve local game/runtime assets only inside this application scope.
+function localAssetURL(url, label) {
+ const base = new URL('./', document.baseURI);
+ const resolved = new URL(url, base);
+ if (resolved.origin !== base.origin || !resolved.pathname.startsWith(base.pathname) || resolved.username || resolved.password) {
+  throw new Error(`${label} must stay inside the app`);
+ }
+ return resolved;
+}
+
 // Use the official Ruffle selfhosted API; fall back to its standard embed
 // only when the API is not exposed. Never modify game bytes or domain controls.
 let bootstrap;
 export function loadRuffle(url) {
+ const scriptURL=localAssetURL(url,'Runtime');
  if(typeof window.RufflePlayer?.newest==='function')return Promise.resolve();
  if(bootstrap)return bootstrap;
- const scriptURL=new URL(url,document.baseURI);
- if(scriptURL.origin!==location.origin)throw new Error('Runtime must be local');
  window.RufflePlayer=window.RufflePlayer||{};
  window.RufflePlayer.config={...window.RufflePlayer.config,polyfills:true,publicPath:new URL('./',scriptURL).href};
  bootstrap=new Promise((resolve,reject)=>{
@@ -18,8 +27,7 @@ export function loadRuffle(url) {
  return bootstrap;
 }
 export function mountFlash(stage,url) {
- const source=new URL(url,document.baseURI);
- if(source.origin!==location.origin)throw new Error('Flash assets must be local');
+ const source=localAssetURL(url,'Flash assets');
  const embed=document.createElement('embed');
  embed.type='application/x-shockwave-flash';embed.src=source.href;
  embed.width='100%';embed.height='100%';embed.title='Bullet Heaven 2';
@@ -36,8 +44,7 @@ async function waitDefined(stage) {
  throw new Error('Ruffle custom element failed to register');
 }
 export async function startFlash(stage,url,runtime='./vendor/ruffle/ruffle.js'){
- const source=new URL(url,document.baseURI);
- if(source.origin!==location.origin)throw new Error('Flash assets must be local');
+ const source=localAssetURL(url,'Flash assets');
  await loadRuffle(runtime);
  const player=window.RufflePlayer.newest().createPlayer();
  if(player&&player.localName?.startsWith('ruffle-')&&customElements.get(player.localName)){
