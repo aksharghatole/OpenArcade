@@ -13,7 +13,7 @@ test('public shell has no retired titles or distributor route',()=>{
  for(const p of ['index.html','catalogue.mjs','library.mjs','player.mjs','release.mjs'])assert.doesNotMatch(fs.readFileSync(path.join(root,p),'utf8'),/fireboy|watergirl|gamedistribution|containment breach|cataclysm/i);
  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);
 });
-test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\\/|\\.swf|gamedistribution\\.com/);});
+test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.equal(sw.includes('games/'),false);assert.equal(sw.includes('.swf'),false);assert.equal(sw.includes('gamedistribution.com'),false);});
 
 const vm = require('node:vm');
 
