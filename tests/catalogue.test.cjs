@@ -79,3 +79,17 @@ test('offline shell fallback matches cached path when request has a query string
   url:'https://example.test/OpenArcade/index.html'
  }]);
 });
+
+test('offline shell fallback fails closed when a required cached asset is missing',async()=>{
+ const worker=await loadRootServiceWorker();
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.deepEqual(await response,{type:'error'});
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v10',
+  url:'https://example.test/OpenArcade/style.css'
+ }]);
+});
