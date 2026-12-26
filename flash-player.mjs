@@ -12,9 +12,9 @@ function localAssetURL(url, label) {
 // only when the API is not exposed. Never modify game bytes or domain controls.
 let bootstrap;
 export function loadRuffle(url) {
+ const scriptURL=localAssetURL(url,'Runtime');
  if(typeof window.RufflePlayer?.newest==='function')return Promise.resolve();
  if(bootstrap)return bootstrap;
- const scriptURL=localAssetURL(url,'Runtime');
  window.RufflePlayer=window.RufflePlayer||{};
  window.RufflePlayer.config={...window.RufflePlayer.config,polyfills:true,publicPath:new URL('./',scriptURL).href};
  bootstrap=new Promise((resolve,reject)=>{
