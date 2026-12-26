@@ -2,7 +2,7 @@
 function localAssetURL(url, label) {
  const base = new URL('./', document.baseURI);
  const resolved = new URL(url, base);
- if (resolved.origin !== base.origin || !resolved.pathname.startsWith(base.pathname)) {
+ if (resolved.origin !== base.origin || !resolved.pathname.startsWith(base.pathname) || resolved.username || resolved.password) {
   throw new Error(`${label} must stay inside the app`);
  }
  return resolved;
