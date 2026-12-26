@@ -7,5 +7,6 @@ self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=
 self.addEventListener('fetch',event=>{
  const r=event.request;if(r.method!=='GET')return;
  const u=new URL(r.url);if(u.origin!==base.origin||!shell.includes(u.origin+u.pathname))return;
- event.respondWith(fetch(r).catch(()=>caches.open(CACHE).then(c=>c.match(u.origin+u.pathname)).then(v=>v||Response.error())));
+ const cachedFallback=()=>caches.open(CACHE).then(c=>c.match(u.origin+u.pathname)).then(v=>v||Response.error());
+ event.respondWith(fetch(r).then(response=>response.status>=500?cachedFallback():response).catch(cachedFallback));
 });
