@@ -13,7 +13,7 @@ test('public shell has no retired titles or distributor route',()=>{
  for(const p of ['index.html','catalogue.mjs','library.mjs','player.mjs','release.mjs'])assert.doesNotMatch(fs.readFileSync(path.join(root,p),'utf8'),/fireboy|watergirl|gamedistribution|containment breach|cataclysm/i);
  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="games"/);
 });
-test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\/|\.swf|gamedistribution\.com/);});
+test('no retired game files, no SWF or runtime published',()=>{for(const p of ['games','assets/bullet-heaven-2.swf','vendor/ruffle'])assert.equal(fs.existsSync(path.join(root,p)),false);const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');assert.doesNotMatch(sw,/games\\/|\\.swf|gamedistribution\\.com/);});
 
 const vm = require('node:vm');
 
@@ -92,4 +92,37 @@ test('offline shell fallback fails closed when a required cached asset is missin
   name:'openarcade-shell-three-game-library-v10',
   url:'https://example.test/OpenArcade/style.css'
  }]);
+});
+
+test('server errors fall back to the cached shell asset',async()=>{
+ const cachedResponse={from:'shell-cache'};
+ const worker=await loadRootServiceWorker({
+  cachedResponse,
+  fetchImpl:async()=>({status:503,from:'server'})
+ });
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,cachedResponse);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v10',
+  url:'https://example.test/OpenArcade/style.css'
+ }]);
+});
+
+test('client errors remain visible instead of being masked by stale shell assets',async()=>{
+ const notFound={status:404,from:'server'};
+ const worker=await loadRootServiceWorker({
+  cachedResponse:{from:'stale-shell'},
+  fetchImpl:async()=>notFound
+ });
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,notFound);
+ assert.deepEqual(worker.matched,[]);
 });
