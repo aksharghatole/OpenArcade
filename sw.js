@@ -1,6 +1,6 @@
 'use strict';
 const CACHE='openarcade-shell-three-game-library-v10';
-const ROOT_SHELL_CACHE=/^openarcade-shell-three-game-library-v\\d+$/;
+const ROOT_SHELL_CACHE=/^openarcade-shell-three-game-library-v[0-9]+$/;
 const base=new URL('./',self.registration.scope);
 const shell=['','index.html','style.css','catalogue.mjs','release.mjs','standalone-targets.mjs','library.mjs','play.html','player.mjs','flash-player.mjs'].map(path=>new URL(path,base).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
