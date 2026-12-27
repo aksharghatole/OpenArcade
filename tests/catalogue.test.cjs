@@ -152,3 +152,18 @@ test('client errors remain visible instead of being masked by stale shell assets
  assert.equal(await response,notFound);
  assert.deepEqual(worker.matched,[]);
 });
+
+
+test('root worker does not intercept non-GET requests or external origins',async()=>{
+ const worker=await loadRootServiceWorker({cachedResponse:{from:'shell-cache'}});
+ const fetchHandler=worker.listeners.get('fetch');
+ for(const request of [
+  {method:'POST',url:'https://example.test/OpenArcade/index.html'},
+  {method:'GET',url:'https://outside.example/OpenArcade/index.html'},
+  {method:'GET',url:'https://example.test/elsewhere/index.html'}
+ ]){
+  let intercepted=false;
+  fetchHandler({request,respondWith:()=>{intercepted=true;}});
+  assert.equal(intercepted,false,request.method+' '+request.url+' must bypass the root shell cache');
+ }
+});
