@@ -215,3 +215,21 @@ test('offline update rejects cross-game and same-version replacements before tou
  await assert.rejects(updateGameAssets(previous,previous,{baseURL,cachesAPI,fetcher:async()=>new Response('asset')}),/different version/);
  assert.deepEqual([...cachesAPI.stores.keys()],['openarcade-game-v1-dark-room--1.1.0']);
 });
+
+
+test('offline update reports deferred cleanup without discarding either valid version',async()=>{
+ const previous={...manifest,version:'1.1.0'};
+ const next={...manifest,version:'1.2.0'};
+ const oldName='openarcade-game-v1-dark-room--1.1.0';
+ const cachesAPI=memoryCaches([oldName,'openarcade-shell-v10']);
+ const remove=cachesAPI.delete.bind(cachesAPI);
+ cachesAPI.delete=async name=>{if(name===oldName)throw new Error('storage temporarily unavailable');return remove(name);};
+ const {updateGameAssets,gameCacheName}=await import('../game-cache.mjs');
+ const result=await updateGameAssets(previous,next,{baseURL,cachesAPI,fetcher:async()=>new Response('replacement',{status:200})});
+ assert.equal(result.installed,true);
+ assert.equal(result.previousCacheRemoved,false);
+ assert.equal(result.cleanupPending,true);
+ assert.equal(cachesAPI.stores.has(oldName),true);
+ assert.equal(cachesAPI.stores.has(gameCacheName(next)),true);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+});
