@@ -17,7 +17,7 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
@@ -36,7 +36,7 @@ async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fe
   })
  };
  const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
- vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, Response: {error: () => ({type: 'error'})}});
+ vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, localStorage: localStorageAPI, indexedDB: indexedDBAPI, Response: {error: () => ({type: 'error'})}});
  return {listeners, deleted, matched, get claimed(){return claimed;}};
 }
 
@@ -52,6 +52,32 @@ test('root worker activation removes only obsolete shell caches',async()=>{
  await Promise.all(pending);
  assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
  assert.equal(worker.claimed,true);
+});
+
+test('shell cache rotation preserves per-game caches, saved progress and favorites',async()=>{
+ const storageCalls=[];
+ const localStorageAPI={
+  clear(){storageCalls.push('localStorage.clear');},
+  removeItem(key){storageCalls.push('localStorage.removeItem:'+key);}
+ };
+ const indexedDBAPI={
+  deleteDatabase(name){storageCalls.push('indexedDB.deleteDatabase:'+name);}
+ };
+ const worker=await loadRootServiceWorker({
+  cacheNames:[
+   'openarcade-shell-three-game-library-v9',
+   'openarcade-shell-three-game-library-v10',
+   'openarcade-game-v1-bullet-heaven-2--1',
+   'openarcade-game-v1-wesnoth--1'
+  ],
+  localStorageAPI,
+  indexedDBAPI
+ });
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.deepEqual(storageCalls,[]);
 });
 
 test('missing nested game navigations are not answered with the catalogue shell',async()=>{
