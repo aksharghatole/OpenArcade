@@ -92,3 +92,25 @@ export async function removeGameAssets(manifest,cachesAPI){
  if(!cachesAPI||typeof cachesAPI.delete!=='function')throw new TypeError('CacheStorage is required');
  return cachesAPI.delete(gameCacheName(manifest));
 }
+
+
+/**
+ * Replace one game's offline version without sacrificing the currently usable copy.
+ * The previous version is removed only after every new asset has been fetched and
+ * verified. A cleanup failure leaves both versions intact for a later retry.
+ */
+export async function updateGameAssets(previousManifest,nextManifest,options={}){
+ const previousName=gameCacheName(previousManifest);
+ const nextName=gameCacheName(nextManifest);
+ if(previousManifest.id!==nextManifest.id||previousName===nextName)throw new TypeError('Offline updates must target a different version of the same game');
+ const cachesAPI=options.cachesAPI;
+ if(!cachesAPI||typeof cachesAPI.keys!=='function'||typeof cachesAPI.delete!=='function')throw new TypeError('CacheStorage is required');
+ const hadPrevious=(await cachesAPI.keys()).includes(previousName);
+ const installed=await installGameAssets(nextManifest,options);
+ let previousCacheRemoved=!hadPrevious;
+ if(hadPrevious){
+  try{previousCacheRemoved=await cachesAPI.delete(previousName);}
+  catch{return {...installed,previousCacheRemoved:false,cleanupPending:true};}
+ }
+ return {...installed,previousCacheRemoved,cleanupPending:hadPrevious&&!previousCacheRemoved};
+}
