@@ -166,3 +166,52 @@ test('quota rollback failure preserves the original actionable storage error',as
   error=>error.code==='OFFLINE_STORAGE_QUOTA'&&error.cause?.name==='QuotaExceededError'
  );
 });
+
+
+test('offline update keeps the previous version until the replacement is fully verified',async()=>{
+ const previous={...manifest,version:'1.1.0'};
+ const next={...manifest,version:'1.2.0'};
+ const oldName='openarcade-game-v1-dark-room--1.1.0';
+ const cachesAPI=memoryCaches([oldName,'openarcade-shell-v10','openarcade-game-v1-other-game--1']);
+ cachesAPI.stores.get(oldName).set('https://arcade.example/library/games/dark-room/index.html','known-good');
+ const {updateGameAssets,gameCacheName}=await import('../game-cache.mjs');
+ const result=await updateGameAssets(previous,next,{baseURL,cachesAPI,fetcher:async()=>{
+  assert.equal(cachesAPI.stores.has(oldName),true,'old version remains available during download');
+  return new Response('replacement',{status:200});
+ }});
+ assert.equal(result.installed,true);
+ assert.equal(result.previousCacheRemoved,true);
+ assert.equal(result.cleanupPending,false);
+ assert.equal(cachesAPI.stores.has(oldName),false);
+ assert.equal(cachesAPI.stores.has(gameCacheName(next)),true);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
+});
+
+test('failed offline update preserves the previous version and rolls back only the replacement',async()=>{
+ const previous={...manifest,version:'1.1.0'};
+ const next={...manifest,version:'1.2.0'};
+ const oldName='openarcade-game-v1-dark-room--1.1.0';
+ const cachesAPI=memoryCaches([oldName,'openarcade-shell-v10','openarcade-game-v1-other-game--1']);
+ cachesAPI.stores.get(oldName).set('https://arcade.example/library/games/dark-room/index.html','known-good');
+ const {updateGameAssets,gameCacheName}=await import('../game-cache.mjs');
+ let calls=0;
+ await assert.rejects(updateGameAssets(previous,next,{baseURL,cachesAPI,fetcher:async()=>{
+  calls++;
+  return calls===1?new Response('replacement',{status:200}):new Response('missing',{status:503});
+ }}),/request failed/);
+ assert.equal(cachesAPI.stores.get(oldName).get('https://arcade.example/library/games/dark-room/index.html'),'known-good');
+ assert.equal(cachesAPI.stores.has(oldName),true);
+ assert.equal(cachesAPI.stores.has(gameCacheName(next)),false);
+ assert.equal(cachesAPI.stores.has('openarcade-shell-v10'),true);
+ assert.equal(cachesAPI.stores.has('openarcade-game-v1-other-game--1'),true);
+});
+
+test('offline update rejects cross-game and same-version replacements before touching caches',async()=>{
+ const {updateGameAssets}=await import('../game-cache.mjs');
+ const cachesAPI=memoryCaches(['openarcade-game-v1-dark-room--1.1.0']);
+ const previous={...manifest,version:'1.1.0'};
+ await assert.rejects(updateGameAssets(previous,{...manifest,id:'another-game',version:'1.2.0'},{baseURL,cachesAPI,fetcher:async()=>new Response('asset')}),/same game/);
+ await assert.rejects(updateGameAssets(previous,previous,{baseURL,cachesAPI,fetcher:async()=>new Response('asset')}),/different version/);
+ assert.deepEqual([...cachesAPI.stores.keys()],['openarcade-game-v1-dark-room--1.1.0']);
+});
