@@ -196,3 +196,43 @@ test('root worker allows redirects that remain inside the app scope',async()=>{
  });
  assert.equal(await response,redirected);
 });
+
+test('root worker rejects credential-bearing and normalized traversal redirects',async()=>{
+ for(const finalURL of [
+  'https://user:password@example.test/OpenArcade/assets/style.css',
+  'https://example.test/OpenArcade/%2e%2e/private/style.css',
+  'https://example.test/OpenArcade/%2E%2E/private/style.css'
+ ]){
+  const worker=await loadRootServiceWorker({
+   fetchImpl:async()=>({status:200,redirected:true,url:finalURL})
+  });
+  let response;
+  worker.listeners.get('fetch')({
+   request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+   respondWith:promise=>{response=promise;}
+  });
+  assert.deepEqual(await response,{type:'error'},finalURL);
+ }
+});
+
+test('root worker uses the cached shell asset after an escaped redirect',async()=>{
+ const cachedResponse={from:'shell-cache'};
+ const worker=await loadRootServiceWorker({
+  cachedResponse,
+  fetchImpl:async()=>({
+   status:200,
+   redirected:true,
+   url:'https://example.test/private/style.css'
+  })
+ });
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,cachedResponse);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v10',
+  url:'https://example.test/OpenArcade/style.css'
+ }]);
+});
