@@ -257,3 +257,45 @@ test('browser storage estimate clamps free space when usage exceeds quota',async
  const status=await readStorageStatus({estimate:async()=>({usage:2048,quota:1024})});
  assert.equal(status.freeBytes,0);assert.equal(status.usagePercent,100);
 });
+
+
+test('storage estimate refreshes when the page returns and ignores hidden-tab changes',async()=>{
+ const {watchStorageStatus}=await import('../storage-status.mjs');
+ const pageListeners=new Map(),documentListeners=new Map(),updates=[];
+ const target={addEventListener:(name,fn)=>pageListeners.set(name,fn),removeEventListener:name=>pageListeners.delete(name)};
+ const document={visibilityState:'visible',addEventListener:(name,fn)=>documentListeners.set(name,fn),removeEventListener:name=>documentListeners.delete(name)};
+ let calls=0;
+ const storage={estimate:async()=>({usage:++calls*1024,quota:8192})};
+ const stop=watchStorageStatus(status=>updates.push(status.usedBytes),{target,document,storage});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,1);assert.deepEqual(updates,[1024]);
+ pageListeners.get('pageshow')();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,2);assert.deepEqual(updates,[1024,2048]);
+ document.visibilityState='hidden';documentListeners.get('visibilitychange')();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,2);
+ document.visibilityState='visible';documentListeners.get('visibilitychange')();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,3);assert.deepEqual(updates,[1024,2048,3072]);
+ stop();assert.equal(pageListeners.size,0);assert.equal(documentListeners.size,0);
+ pageListeners.get('pageshow')?.();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,3);
+});
+
+test('a slow stale storage estimate cannot overwrite a newer page-resume estimate',async()=>{
+ const {watchStorageStatus}=await import('../storage-status.mjs');
+ const listeners=new Map(),updates=[],pending=[];
+ const target={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
+ const storage={estimate:()=>new Promise(resolve=>pending.push(resolve))};
+ const stop=watchStorageStatus(status=>updates.push(status.usedBytes),{target,document:null,storage});
+ listeners.get('pageshow')();
+ assert.equal(pending.length,2);
+ pending[1]({usage:2048,quota:4096});
+ await new Promise(resolve=>setImmediate(resolve));
+ pending[0]({usage:1024,quota:4096});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(updates,[2048]);
+ stop();
+});
