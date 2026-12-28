@@ -1,6 +1,6 @@
 import {games} from './catalogue.mjs';
 import {isAvailable,release} from './release.mjs';
-import {readStorageStatus} from './storage-status.mjs';
+import {watchStorageStatus} from './storage-status.mjs';
 const available=games.filter(isAvailable).length;
 document.querySelector('#count').textContent=available+' AVAILABLE · '+(games.length-available)+' IN DEVELOPMENT';
 for(const game of games){
@@ -12,5 +12,5 @@ for(const game of games){
  const a=document.createElement('a');a.href='./play.html?game='+encodeURIComponent(game.id);a.textContent=isAvailable(game)?(preview?'Open preview':'Play'):'Integration status';card.append(a);
  document.getElementById('games').append(card);
 }
-readStorageStatus().then(status=>{document.querySelector('#storage-status').textContent=status.message;});
+watchStorageStatus(status=>{document.querySelector('#storage-status').textContent=status.message;});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
