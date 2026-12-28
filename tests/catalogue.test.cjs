@@ -236,3 +236,24 @@ test('root worker uses the cached shell asset after an escaped redirect',async()
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
+
+
+test('browser storage estimate is truthful and does not imply offline readiness',async()=>{
+ const {readStorageStatus}=await import('../storage-status.mjs');
+ const status=await readStorageStatus({estimate:async()=>({usage:1536,quota:4096})});
+ assert.equal(status.available,true);assert.equal(status.usedBytes,1536);assert.equal(status.quotaBytes,4096);assert.equal(status.freeBytes,2560);assert.equal(status.usagePercent,38);
+ assert.match(status.message,/shared with other site data/i);assert.match(status.message,/does not mean a game is installed offline/i);
+});
+
+test('browser storage estimate handles unavailable, invalid and rejected estimates',async()=>{
+ const {readStorageStatus}=await import('../storage-status.mjs');
+ for(const storage of [undefined,{}, {estimate:async()=>({usage:NaN,quota:4096})},{estimate:async()=>({usage:1024,quota:0})},{estimate:async()=>{throw new Error('denied');}}]){
+  const status=await readStorageStatus(storage);assert.equal(status.available,false);assert.match(status.message,/estimate unavailable/i);
+ }
+});
+
+test('browser storage estimate clamps free space when usage exceeds quota',async()=>{
+ const {readStorageStatus}=await import('../storage-status.mjs');
+ const status=await readStorageStatus({estimate:async()=>({usage:2048,quota:1024})});
+ assert.equal(status.freeBytes,0);assert.equal(status.usagePercent,100);
+});
