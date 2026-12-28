@@ -167,3 +167,32 @@ test('root worker does not intercept non-GET requests or external origins',async
   assert.equal(intercepted,false,request.method+' '+request.url+' must bypass the root shell cache');
  }
 });
+
+test('root worker fails closed when a shell asset redirects outside the app scope',async()=>{
+ for(const finalURL of [
+  'https://outside.example/OpenArcade/style.css',
+  'https://example.test/another-app/style.css',
+  'not a valid URL'
+ ]){
+  const worker=await loadRootServiceWorker({
+   fetchImpl:async()=>({status:200,redirected:true,url:finalURL})
+  });
+  let response;
+  worker.listeners.get('fetch')({
+   request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+   respondWith:promise=>{response=promise;}
+  });
+  assert.deepEqual(await response,{type:'error'},finalURL);
+ }
+});
+
+test('root worker allows redirects that remain inside the app scope',async()=>{
+ const redirected={status:200,redirected:true,url:'https://example.test/OpenArcade/assets/style.css'};
+ const worker=await loadRootServiceWorker({fetchImpl:async()=>redirected});
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/style.css'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,redirected);
+});

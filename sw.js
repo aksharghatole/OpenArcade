@@ -9,5 +9,12 @@ self.addEventListener('fetch',event=>{
  const r=event.request;if(r.method!=='GET')return;
  const u=new URL(r.url);if(u.origin!==base.origin||!shell.includes(u.origin+u.pathname))return;
  const cachedFallback=()=>caches.open(CACHE).then(c=>c.match(u.origin+u.pathname)).then(v=>v||Response.error());
- event.respondWith(fetch(r).then(response=>response.status>=500?cachedFallback():response).catch(cachedFallback));
+ const staysInScope=url=>{try{const finalURL=new URL(url);return finalURL.origin===base.origin&&finalURL.pathname.startsWith(base.pathname)&&!finalURL.username&&!finalURL.password;}catch{return false;}};
+ event.respondWith(fetch(r).then(response=>{
+  if(response.status>=500)return cachedFallback();
+  // A same-origin shell URL can still redirect outside this app. Never hand
+  // an escaped redirect back to a page controlled by the root worker.
+  if(response.redirected&&!staysInScope(response.url))return cachedFallback();
+  return response;
+ }).catch(cachedFallback));
 });
