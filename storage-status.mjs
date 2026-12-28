@@ -23,3 +23,28 @@ export async function readStorageStatus(storage=globalThis.navigator?.storage){
   });
  }catch{return Object.freeze({available:false,message:UNAVAILABLE});}
 }
+
+/**
+ * Keep the advisory estimate fresh when a tab returns from the background or
+ * the browser restores it from the back/forward cache. Newer reads supersede
+ * older in-flight reads so stale quota data cannot overwrite a fresh result.
+ */
+export function watchStorageStatus(onUpdate,{target=globalThis.window,document=globalThis.document,storage=globalThis.navigator?.storage}={}){
+ if(typeof onUpdate!=='function')throw new TypeError('onUpdate must be a function');
+ let active=true,revision=0;
+ const refresh=async()=>{
+  const current=++revision;
+  const status=await readStorageStatus(storage);
+  if(active&&current===revision)onUpdate(status);
+ };
+ const onPageShow=()=>{void refresh();};
+ const onVisibilityChange=()=>{if(document?.visibilityState==='visible')void refresh();};
+ target?.addEventListener?.('pageshow',onPageShow);
+ document?.addEventListener?.('visibilitychange',onVisibilityChange);
+ void refresh();
+ return ()=>{
+  active=false;revision++;
+  target?.removeEventListener?.('pageshow',onPageShow);
+  document?.removeEventListener?.('visibilitychange',onVisibilityChange);
+ };
+}
