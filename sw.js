@@ -7,7 +7,9 @@ self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>ROOT_SHELL_CACHE.test(key)&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
  const r=event.request;if(r.method!=='GET')return;
- const u=new URL(r.url);if(u.origin!==base.origin||!shell.includes(u.origin+u.pathname))return;
+ const u=new URL(r.url);
+ // Credentials in a request URL must never be treated as an ordinary shell asset.
+ if(u.origin!==base.origin||u.username||u.password||!shell.includes(u.origin+u.pathname))return;
  const cachedFallback=()=>caches.open(CACHE).then(c=>c.match(u.origin+u.pathname)).then(v=>v||Response.error());
  const staysInScope=url=>{try{const finalURL=new URL(url);return finalURL.origin===base.origin&&finalURL.pathname.startsWith(base.pathname)&&!finalURL.username&&!finalURL.password;}catch{return false;}};
  event.respondWith(fetch(r).then(response=>{
