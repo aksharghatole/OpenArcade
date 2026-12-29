@@ -43,7 +43,7 @@ async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fe
 test('root worker activation removes only obsolete shell caches',async()=>{
  const worker=await loadRootServiceWorker({cacheNames:[
   'openarcade-shell-three-game-library-v9',
-  'openarcade-shell-three-game-library-v10',
+  'openarcade-shell-three-game-library-v11',
   'openarcade-game-bullet-heaven-2-v1',
   'unrelated-origin-cache'
  ]});
@@ -66,7 +66,7 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  const worker=await loadRootServiceWorker({
   cacheNames:[
    'openarcade-shell-three-game-library-v9',
-   'openarcade-shell-three-game-library-v10',
+   'openarcade-shell-three-game-library-v11',
    'openarcade-game-v1-bullet-heaven-2--1',
    'openarcade-game-v1-wesnoth--1'
   ],
@@ -80,15 +80,19 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  assert.deepEqual(storageCalls,[]);
 });
 
-test('missing nested game navigations are not answered with the catalogue shell',async()=>{
- const worker=await loadRootServiceWorker();
- const fetchHandler=worker.listeners.get('fetch');
- let intercepted=false;
- fetchHandler({
-  request:{method:'GET',url:'https://example.test/OpenArcade/games/missing/index.html'},
-  respondWith:()=>{intercepted=true;}
+test('offline nested game navigations receive an explicit unavailable page, not the catalogue',async()=>{
+ const unavailable={from:'offline-unavailable-page'};
+ const worker=await loadRootServiceWorker({cachedResponse:unavailable,fetchImpl:async()=>{throw new Error('offline');}});
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',mode:'navigate',url:'https://example.test/OpenArcade/games/missing/index.html'},
+  respondWith:promise=>{response=promise;}
  });
- assert.equal(intercepted,false);
+ assert.equal(await response,unavailable);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v11',
+  url:'https://example.test/OpenArcade/offline-unavailable.html'
+ }]);
 });
 
 test('offline shell fallback matches cached path when request has a query string',async()=>{
@@ -101,7 +105,7 @@ test('offline shell fallback matches cached path when request has a query string
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/index.html'
  }]);
 });
@@ -115,7 +119,7 @@ test('offline shell fallback fails closed when a required cached asset is missin
  });
  assert.deepEqual(await response,{type:'error'});
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
@@ -133,7 +137,7 @@ test('server errors fall back to the cached shell asset',async()=>{
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
@@ -232,7 +236,7 @@ test('root worker uses the cached shell asset after an escaped redirect',async()
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
