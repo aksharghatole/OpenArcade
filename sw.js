@@ -9,11 +9,12 @@ self.addEventListener('fetch',event=>{
  const r=event.request;if(r.method!=='GET')return;
  const u=new URL(r.url);
  const gamePath=new URL('games/',base).pathname;
- if(r.mode==='navigate'&&u.origin===base.origin&&u.pathname.startsWith(gamePath)){
+ if(r.mode==='navigate'&&u.origin===base.origin&&!u.username&&!u.password&&u.pathname.startsWith(gamePath)){
   event.respondWith(fetch(r).catch(()=>caches.open(CACHE).then(c=>c.match(new URL('offline-unavailable.html',base).href)).then(v=>v||Response.error())));
   return;
  }
- if(u.origin!==base.origin||!shell.includes(u.origin+u.pathname))return;
+ // Credentials in a request URL must never be treated as an ordinary shell asset.
+ if(u.origin!==base.origin||u.username||u.password||!shell.includes(u.origin+u.pathname))return;
  const cachedFallback=()=>caches.open(CACHE).then(c=>c.match(u.origin+u.pathname)).then(v=>v||Response.error());
  const staysInScope=url=>{try{const finalURL=new URL(url);return finalURL.origin===base.origin&&finalURL.pathname.startsWith(base.pathname)&&!finalURL.username&&!finalURL.password;}catch{return false;}};
  event.respondWith(fetch(r).then(response=>{
