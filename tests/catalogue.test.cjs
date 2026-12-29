@@ -240,3 +240,18 @@ test('root worker uses the cached shell asset after an escaped redirect',async()
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
+
+test('root worker never intercepts credential-bearing shell requests',async()=>{
+ const worker=await loadRootServiceWorker();
+ for(const url of [
+  'https://user:secret@example.test/OpenArcade/index.html',
+  'https://example.test/OpenArcade/index.html'
+ ]){
+  let intercepted=false;
+  worker.listeners.get('fetch')({
+   request:{method:'GET',url},
+   respondWith:()=>{intercepted=true;}
+  });
+  assert.equal(intercepted,url.includes('user:secret')?false:true,url);
+ }
+});
