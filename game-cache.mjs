@@ -5,7 +5,7 @@ const VERSION=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 function validateManifest(manifest){
  if(!manifest||manifest.cacheOwner!=='openarcade-game'||!ID.test(manifest.id||'')||!VERSION.test(manifest.version||'')||!Array.isArray(manifest.assets)||manifest.assets.length===0)throw new TypeError('Invalid offline game manifest');
  const assets=[...new Set(manifest.assets)];
- if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.includes('\\\\')))throw new TypeError('Offline assets must be unique relative paths');
+ if(assets.length!==manifest.assets.length||assets.some(asset=>typeof asset!=='string'||!asset.trim()||asset.startsWith('/')||asset.includes('\\')))throw new TypeError('Offline assets must be unique relative paths');
  return assets;
 }
 
