@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 
 test('launch state distinguishes unknown, development, preview and verified external destinations',async()=>{
   const {games,getGame}=await import('../catalogue.mjs');
@@ -15,4 +16,13 @@ test('launch state distinguishes unknown, development, preview and verified exte
     assert.equal(launchState(getGame(id)).kind,'unknown');
   }
   assert.deepEqual(games.map(g=>launchState(g).kind),['external','development','development']);
+});
+
+test('catalogue renders launch status as accessible live text, not only a colour badge',()=>{
+  const source=fs.readFileSync(require.resolve('../library.mjs'),'utf8');
+  assert.match(source,/createElement\('p'\)/);
+  assert.match(source,/className='launch-status'/);
+  assert.match(source,/setAttribute\('role','status'\)/);
+  assert.match(source,/setAttribute\('aria-live','polite'\)/);
+  assert.match(source,/status\.textContent=state\.message/);
 });
