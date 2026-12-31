@@ -17,7 +17,7 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
@@ -29,7 +29,7 @@ async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, ca
  };
  const caches = {
   keys: async () => { if (cacheKeysError) throw cacheKeysError; return [...cacheNames]; },
-  delete: async name => { deleted.push(name); return true; },
+  delete: async name => { deleted.push(name); if (cacheDeleteFailures.includes(name)) throw new Error('simulated cache deletion failure: '+name); return true; },
   open: async name => ({
    addAll: async () => {},
    match: async url => { matched.push({name, url}); return cachedResponse; }
@@ -60,6 +60,20 @@ test('root worker activation claims clients when cache enumeration fails',async(
  worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
  await Promise.all(pending);
  assert.deepEqual(worker.deleted,[]);
+ assert.equal(worker.claimed,true);
+});
+
+test('root worker continues deleting other obsolete shell caches when one deletion fails',async()=>{
+ const failed='openarcade-shell-three-game-library-v8';
+ const succeeded='openarcade-shell-three-game-library-v9';
+ const worker=await loadRootServiceWorker({
+  cacheNames:[failed,succeeded,'openarcade-shell-three-game-library-v10','openarcade-game-bullet-heaven-2-v1'],
+  cacheDeleteFailures:[failed]
+ });
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,[failed,succeeded]);
  assert.equal(worker.claimed,true);
 });
 
