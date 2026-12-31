@@ -17,7 +17,7 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
@@ -28,7 +28,7 @@ async function loadRootServiceWorker({cacheNames = [], cachedResponse = null, fe
   addEventListener: (name, handler) => listeners.set(name, handler)
  };
  const caches = {
-  keys: async () => [...cacheNames],
+  keys: async () => { if (cacheKeysError) throw cacheKeysError; return [...cacheNames]; },
   delete: async name => { deleted.push(name); return true; },
   open: async name => ({
    addAll: async () => {},
@@ -51,6 +51,15 @@ test('root worker activation removes only obsolete shell caches',async()=>{
  worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
  await Promise.all(pending);
  assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.equal(worker.claimed,true);
+});
+
+test('root worker activation claims clients when cache enumeration fails',async()=>{
+ const worker=await loadRootServiceWorker({cacheKeysError:new Error('simulated CacheStorage enumeration failure')});
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,[]);
  assert.equal(worker.claimed,true);
 });
 
