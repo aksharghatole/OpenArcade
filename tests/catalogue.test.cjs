@@ -17,7 +17,7 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cacheDeleteFalse = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
@@ -29,7 +29,7 @@ async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, ca
  };
  const caches = {
   keys: async () => { if (cacheKeysError) throw cacheKeysError; return [...cacheNames]; },
-  delete: async name => { deleted.push(name); if (cacheDeleteFailures.includes(name)) throw new Error('simulated cache deletion failure: '+name); return true; },
+  delete: async name => { deleted.push(name); if (cacheDeleteFailures.includes(name)) throw new Error('simulated cache deletion failure: '+name); return !cacheDeleteFalse.includes(name); },
   open: async name => ({
    addAll: async () => {},
    match: async url => { matched.push({name, url}); return cachedResponse; }
@@ -273,4 +273,18 @@ test('root worker never intercepts credential-bearing shell requests',async()=>{
   });
   assert.equal(intercepted,url.includes('user:secret')?false:true,url);
  }
+});
+
+test('root worker tolerates obsolete cache disappearing before deletion',async()=>{
+ const vanished='openarcade-shell-three-game-library-v8';
+ const remaining='openarcade-shell-three-game-library-v9';
+ const worker=await loadRootServiceWorker({
+  cacheNames:[vanished,remaining,'openarcade-shell-three-game-library-v10'],
+  cacheDeleteFalse:[vanished]
+ });
+ const pending=[];
+ worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.deleted,[vanished,remaining]);
+ assert.equal(worker.claimed,true);
 });
