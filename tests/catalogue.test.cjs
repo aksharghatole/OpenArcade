@@ -54,6 +54,18 @@ test('root worker removes an incomplete new shell cache when precaching fails',a
  assert.equal(worker.skippedWaiting,false);
 });
 
+test('root worker preserves the precache error when incomplete-cache cleanup also fails',async()=>{
+ const worker=await loadRootServiceWorker({
+  cacheAddAllError:new Error('original shell precache failure'),
+  cacheDeleteFailures:['openarcade-shell-three-game-library-v11']
+ });
+ const pending=[];
+ worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
+ await assert.rejects(Promise.all(pending),/original shell precache failure/);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v11']);
+ assert.equal(worker.skippedWaiting,false);
+});
+
 test('root worker activates only after every shell asset is precached',async()=>{
  const worker=await loadRootServiceWorker();
  const pending=[];
@@ -124,7 +136,7 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  const pending=[];
  worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
  await Promise.all(pending);
- assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9','openarcade-shell-three-game-library-v10']);
  assert.deepEqual(storageCalls,[]);
 });
 
