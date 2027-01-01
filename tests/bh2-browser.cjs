@@ -15,14 +15,59 @@ const fs=require('node:fs');
  await page.route('**/*',route=>{if(route.request().url().startsWith('http://127.0.0.1:8000/'))return route.continue();external.push(route.request().url());return route.abort();});
  try{
   await page.goto(base,{waitUntil:'load'});
+  if(new URL(base).pathname.endsWith('/play.html')){
+  // Catalogue gates must remain truthful even when the hub itself loads successfully.
+  const library=await browser.newPage();
+  try{
+   await library.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8000/')?route.continue():route.abort());
+   await library.goto(new URL('index.html',base).href,{waitUntil:'load'});
+   const cards=library.locator('#games article');
+   assert.equal(await cards.count(),3);
+   assert.deepEqual(await cards.locator('h3').allTextContents(),['Bullet Heaven 2','The Battle for Wesnoth','Speed Dreams']);
+   const gates=await library.evaluate(async()=>{
+    const {standaloneURL}=await import('./standalone-targets.mjs');
+    return [undefined,{}, {id:'constructor'},{id:'__proto__'},{id:'wesnoth'},{id:'speed-dreams'}].map(standaloneURL);
+   });
+   assert.deepEqual(gates,[null,null,null,null,null,null]);
+   for(const title of ['The Battle for Wesnoth','Speed Dreams']){
+    const card=cards.filter({has:library.getByRole('heading',{name:title,exact:true})});
+    assert.equal(await card.locator('.badge').textContent(),'IN DEVELOPMENT');
+    assert.equal(await card.getByRole('link',{name:'Integration status'}).count(),1);
+   }
+  }finally{await library.close();}
+  }
   // Verify the approved redirect without contacting external services in CI.
   if(new URL(base).pathname.endsWith('/play.html')){
    const target=await page.evaluate(async()=> (await import('./standalone-targets.mjs')).standaloneURL({id:'bullet-heaven-2'}));
    if(target){
     const expected='https://aksharghatole.github.io/BulletHeaven2/';
     assert.equal(target,expected);
+    // Simulate an initially offline player load while keeping local test assets reachable.
+    const offlinePage=await browser.newPage();
+    try{
+     await offlinePage.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+     await offlinePage.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8000/')?route.continue():route.abort());
+     await offlinePage.goto(base,{waitUntil:'load'});
+     assert.match(await offlinePage.locator('#status').textContent(),/offline/i);
+     assert.equal(await offlinePage.locator('#start').isDisabled(),true);
+    }finally{await offlinePage.close();}
+    // A connectivity change may precede the offline event.
+    await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+    await page.getByRole('button',{name:'Open standalone game',exact:true}).click();
+    assert.equal(await page.locator('#start').isDisabled(),true);
+    assert.match(await page.locator('#status').textContent(),/offline/i);
+    assert.equal(page.url(),base);
+    // Simulate connectivity changes without contacting the standalone host.
+    await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));});
+    assert.equal(await page.locator('#start').isDisabled(),true);
+    assert.match(await page.locator('#status').textContent(),/offline/i);
+    assert.equal(page.url(),base);
+    await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'));});
+    assert.match(await page.locator('#status').textContent(),/Connection restored/);
+    assert.equal(await page.locator('#start').isEnabled(),true);
+    await page.evaluate(()=>{delete navigator.onLine;});
     await page.route(expected,route=>route.fulfill({status:200,contentType:'text/html',body:'<title>Standalone navigation probe</title>'}));
-    await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:/^Start (preview|game)$/}).click()]);
+    await Promise.all([page.waitForURL(expected),page.getByRole('button',{name:'Open standalone game',exact:true}).click()]);
     await page.waitForLoadState('load');
     assert.equal(await page.title(),'Standalone navigation probe');
     await page.screenshot({path:'bh2-evidence/hub-redirect.png'});
