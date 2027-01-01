@@ -66,7 +66,8 @@ test('root worker activates only after every shell asset is precached',async()=>
 test('root worker activation removes only obsolete shell caches',async()=>{
  const worker=await loadRootServiceWorker({cacheNames:[
   'openarcade-shell-three-game-library-v9',
-  'openarcade-shell-three-game-library-v11',
+  'openarcade-shell-three-game-library-v10',
+'openarcade-shell-three-game-library-v11',,
   'openarcade-game-bullet-heaven-2-v1',
   'unrelated-origin-cache'
  ]});
@@ -112,7 +113,8 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  const worker=await loadRootServiceWorker({
   cacheNames:[
    'openarcade-shell-three-game-library-v9',
-   'openarcade-shell-three-game-library-v11',
+   'openarcade-shell-three-game-library-v10',
+'openarcade-shell-three-game-library-v11',,
    'openarcade-game-v1-bullet-heaven-2--1',
    'openarcade-game-v1-wesnoth--1'
   ],
