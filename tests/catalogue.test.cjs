@@ -17,40 +17,76 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cacheDeleteFalse = [], cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cacheDeleteFalse = [], cacheAddAllError = null, cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
+ const lifecycle = [];
  let claimed = false;
+ let skippedWaiting = false;
  const self = {
   registration: {scope: 'https://example.test/OpenArcade/'},
   clients: {claim: async () => { claimed = true; }},
+  skipWaiting: async () => { lifecycle.push('skipWaiting'); skippedWaiting = true; },
   addEventListener: (name, handler) => listeners.set(name, handler)
  };
  const caches = {
   keys: async () => { if (cacheKeysError) throw cacheKeysError; return [...cacheNames]; },
   delete: async name => { deleted.push(name); if (cacheDeleteFailures.includes(name)) throw new Error('simulated cache deletion failure: '+name); return !cacheDeleteFalse.includes(name); },
   open: async name => ({
-   addAll: async () => {},
+   addAll: async () => { lifecycle.push('addAll'); if (cacheAddAllError) throw cacheAddAllError; },
    match: async url => { matched.push({name, url}); return cachedResponse; }
   })
  };
  const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
  vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, localStorage: localStorageAPI, indexedDB: indexedDBAPI, Response: {error: () => ({type: 'error'})}});
- return {listeners, deleted, matched, get claimed(){return claimed;}};
+ return {listeners, deleted, matched, lifecycle, get claimed(){return claimed;}, get skippedWaiting(){return skippedWaiting;}};
 }
+
+
+test('root worker removes an incomplete new shell cache when precaching fails',async()=>{
+ const worker=await loadRootServiceWorker({cacheAddAllError:new Error('simulated shell precache failure')});
+ const pending=[];
+ worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
+ await assert.rejects(Promise.all(pending),/simulated shell precache failure/);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v11']);
+ assert.deepEqual(worker.lifecycle,['addAll']);
+ assert.equal(worker.skippedWaiting,false);
+});
+
+test('root worker preserves the precache error when incomplete-cache cleanup also fails',async()=>{
+ const worker=await loadRootServiceWorker({
+  cacheAddAllError:new Error('original shell precache failure'),
+  cacheDeleteFailures:['openarcade-shell-three-game-library-v11']
+ });
+ const pending=[];
+ worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
+ await assert.rejects(Promise.all(pending),/original shell precache failure/);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v11']);
+ assert.equal(worker.skippedWaiting,false);
+});
+
+test('root worker activates only after every shell asset is precached',async()=>{
+ const worker=await loadRootServiceWorker();
+ const pending=[];
+ worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ assert.deepEqual(worker.lifecycle,['addAll','skipWaiting']);
+ assert.equal(worker.skippedWaiting,true);
+});
 
 test('root worker activation removes only obsolete shell caches',async()=>{
  const worker=await loadRootServiceWorker({cacheNames:[
   'openarcade-shell-three-game-library-v9',
   'openarcade-shell-three-game-library-v10',
+  'openarcade-shell-three-game-library-v11',
   'openarcade-game-bullet-heaven-2-v1',
   'unrelated-origin-cache'
  ]});
  const pending=[];
  worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
  await Promise.all(pending);
- assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9','openarcade-shell-three-game-library-v10']);
  assert.equal(worker.claimed,true);
 });
 
@@ -67,7 +103,7 @@ test('root worker continues deleting other obsolete shell caches when one deleti
  const failed='openarcade-shell-three-game-library-v8';
  const succeeded='openarcade-shell-three-game-library-v9';
  const worker=await loadRootServiceWorker({
-  cacheNames:[failed,succeeded,'openarcade-shell-three-game-library-v10','openarcade-game-bullet-heaven-2-v1'],
+  cacheNames:[failed,succeeded,'openarcade-shell-three-game-library-v11','openarcade-game-bullet-heaven-2-v1'],
   cacheDeleteFailures:[failed]
  });
  const pending=[];
@@ -89,7 +125,8 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  const worker=await loadRootServiceWorker({
   cacheNames:[
    'openarcade-shell-three-game-library-v9',
-   'openarcade-shell-three-game-library-v10',
+  'openarcade-shell-three-game-library-v10',
+  'openarcade-shell-three-game-library-v11',
    'openarcade-game-v1-bullet-heaven-2--1',
    'openarcade-game-v1-wesnoth--1'
   ],
@@ -99,7 +136,7 @@ test('shell cache rotation preserves per-game caches, saved progress and favorit
  const pending=[];
  worker.listeners.get('activate')({waitUntil:promise=>pending.push(promise)});
  await Promise.all(pending);
- assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9']);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v9','openarcade-shell-three-game-library-v10']);
  assert.deepEqual(storageCalls,[]);
 });
 
@@ -124,7 +161,7 @@ test('offline shell fallback matches cached path when request has a query string
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/index.html'
  }]);
 });
@@ -138,7 +175,7 @@ test('offline shell fallback fails closed when a required cached asset is missin
  });
  assert.deepEqual(await response,{type:'error'});
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
@@ -156,7 +193,7 @@ test('server errors fall back to the cached shell asset',async()=>{
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
@@ -255,7 +292,7 @@ test('root worker uses the cached shell asset after an escaped redirect',async()
  });
  assert.equal(await response,cachedResponse);
  assert.deepEqual(worker.matched,[{
-  name:'openarcade-shell-three-game-library-v10',
+  name:'openarcade-shell-three-game-library-v11',
   url:'https://example.test/OpenArcade/style.css'
  }]);
 });
@@ -279,7 +316,7 @@ test('root worker tolerates obsolete cache disappearing before deletion',async()
  const vanished='openarcade-shell-three-game-library-v8';
  const remaining='openarcade-shell-three-game-library-v9';
  const worker=await loadRootServiceWorker({
-  cacheNames:[vanished,remaining,'openarcade-shell-three-game-library-v10'],
+  cacheNames:[vanished,remaining,'openarcade-shell-three-game-library-v11'],
   cacheDeleteFalse:[vanished]
  });
  const pending=[];
