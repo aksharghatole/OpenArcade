@@ -69,8 +69,14 @@ test('root worker preserves the precache error when incomplete-cache cleanup als
  assert.equal(worker.skippedWaiting,false);
 });
 
-test('root worker cleans up the new shell cache when opening it fails',async()=>{
+test('root worker cleans up only the new shell cache when opening it fails',async()=>{
  const worker=await loadRootServiceWorker({
+  // Existing active shell and per-game caches must survive a failed update.
+  cacheNames:[
+   'openarcade-shell-three-game-library-v10',
+   'openarcade-game-v1-bullet-heaven-2--1',
+   'unrelated-origin-cache'
+  ],
   cacheOpenError:new Error('simulated shell cache open failure'),
   cacheDeleteFailures:['openarcade-shell-three-game-library-v11']
  });
