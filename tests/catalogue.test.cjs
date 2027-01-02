@@ -341,3 +341,27 @@ test('root worker tolerates obsolete cache disappearing before deletion',async()
  assert.deepEqual(worker.deleted,[vanished,remaining]);
  assert.equal(worker.claimed,true);
 });
+
+
+test('offline network failures fall back to the cached shell asset',async()=>{
+ const cachedResponse={from:'shell-cache-after-network-failure'};
+ let fetchCalls=0;
+ const worker=await loadRootServiceWorker({
+  cachedResponse,
+  fetchImpl:async()=>{
+   fetchCalls++;
+   throw new TypeError('simulated network connection loss');
+  }
+ });
+ let response;
+ worker.listeners.get('fetch')({
+  request:{method:'GET',url:'https://example.test/OpenArcade/catalogue.mjs'},
+  respondWith:promise=>{response=promise;}
+ });
+ assert.equal(await response,cachedResponse);
+ assert.equal(fetchCalls,1);
+ assert.deepEqual(worker.matched,[{
+  name:'openarcade-shell-three-game-library-v11',
+  url:'https://example.test/OpenArcade/catalogue.mjs'
+ }]);
+});
