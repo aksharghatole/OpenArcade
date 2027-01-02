@@ -17,7 +17,7 @@ test('no retired game files, no SWF or runtime published',()=>{for(const p of ['
 
 const vm = require('node:vm');
 
-async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cacheDeleteFalse = [], cacheAddAllError = null, cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
+async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, cacheDeleteFailures = [], cacheDeleteFalse = [], cacheOpenError = null, cacheAddAllError = null, cachedResponse = null, fetchImpl = async () => { throw new Error('offline'); }, localStorageAPI = {}, indexedDBAPI = {}} = {}) {
  const listeners = new Map();
  const deleted = [];
  const matched = [];
@@ -33,10 +33,13 @@ async function loadRootServiceWorker({cacheNames = [], cacheKeysError = null, ca
  const caches = {
   keys: async () => { if (cacheKeysError) throw cacheKeysError; return [...cacheNames]; },
   delete: async name => { deleted.push(name); if (cacheDeleteFailures.includes(name)) throw new Error('simulated cache deletion failure: '+name); return !cacheDeleteFalse.includes(name); },
-  open: async name => ({
-   addAll: async () => { lifecycle.push('addAll'); if (cacheAddAllError) throw cacheAddAllError; },
-   match: async url => { matched.push({name, url}); return cachedResponse; }
-  })
+  open: async name => {
+   if (cacheOpenError) throw cacheOpenError;
+   return {
+    addAll: async () => { lifecycle.push('addAll'); if (cacheAddAllError) throw cacheAddAllError; },
+    match: async url => { matched.push({name, url}); return cachedResponse; }
+   };
+  }
  };
  const source = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
  vm.runInNewContext(source, {self, caches, URL, fetch: fetchImpl, localStorage: localStorageAPI, indexedDB: indexedDBAPI, Response: {error: () => ({type: 'error'})}});
@@ -63,6 +66,19 @@ test('root worker preserves the precache error when incomplete-cache cleanup als
  worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
  await assert.rejects(Promise.all(pending),/original shell precache failure/);
  assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v11']);
+ assert.equal(worker.skippedWaiting,false);
+});
+
+test('root worker cleans up the new shell cache when opening it fails',async()=>{
+ const worker=await loadRootServiceWorker({
+  cacheOpenError:new Error('simulated shell cache open failure'),
+  cacheDeleteFailures:['openarcade-shell-three-game-library-v11']
+ });
+ const pending=[];
+ worker.listeners.get('install')({waitUntil:promise=>pending.push(promise)});
+ await assert.rejects(Promise.all(pending),/simulated shell cache open failure/);
+ assert.deepEqual(worker.deleted,['openarcade-shell-three-game-library-v11']);
+ assert.deepEqual(worker.lifecycle,[]);
  assert.equal(worker.skippedWaiting,false);
 });
 
